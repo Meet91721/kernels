@@ -28,7 +28,7 @@ if __name__ == "__main__":
     gpu_info = get_gpu_mem_specs()
     device = torch.device("cuda")
     correctness_shapes = [1, 7, 1023, 1024, 1025, 65537, 1000003]
-    benchmark_shapes = [2^20, 2^24, 2^26]
+    benchmark_shapes = [2**20, 2**24, 2**26]
     for shape in correctness_shapes:
         a = torch.randn((shape), device=device)
         b = torch.randn((shape), device=device)
@@ -44,7 +44,6 @@ if __name__ == "__main__":
         n_elements = a.numel()
         output = triton_add(a, b, output)
         torch_output = a + b
-        print((torch_output - output).abs().max())
         total_bytes = a.numel() * 3 * a.element_size()
         for name, fn in [
             ("naive.vec_add", lambda: ref_vector_add(a, b)),

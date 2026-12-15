@@ -26,3 +26,12 @@ if __name__ == "__main__":
         triton_vec_add[grid](a, b, output, n_elements, 2048)
         torch_output = a + b
         print((torch_output - output).abs().max())
+    for shape in benchmark_shapes:
+        a = torch.randn((shape), device=device)
+        b = torch.randn((shape), device=device)
+        output = torch.empty_like(a)
+        n_elements = a.numel()
+        grid = lambda meta: (triton.cdiv(n_elements, meta['BLOCK_SIZE']), )
+        triton_vec_add[grid](a, b, output, n_elements, 2048)
+        torch_output = a + b
+        print((torch_output - output).abs().max())

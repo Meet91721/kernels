@@ -52,3 +52,4 @@ if __name__ == "__main__":
         ]:
             ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
             print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")
+        print("-" * 64)

@@ -20,5 +20,5 @@ if __name__ == "__main__":
     output = torch.empty_like(a)
     n_elements = a.numel()
     grid = lambda meta: (triton.cdiv(n_elements, meta['BLOCK_SIZE']), )
-    triton_vec_add(a, b, output, n_elements, 4)
+    triton_vec_add[grid](a, b, output, n_elements, 4)
     print(a, b, output)

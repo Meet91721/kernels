@@ -11,7 +11,7 @@ def triton_vec_add(a_ptr, b_ptr, output_ptr, n_elements, BLOCK_SIZE: tl.constexp
     x = tl.load(a_ptr + offset, mask=mask)
     y = tl.load(b_ptr + offset, mask=mask)
     out = x + y
-    output_ptr = tl.store(out, output_ptr + offset, mask=mask)
+    tl.store(output_ptr + offset, out, mask=mask)
 
 if __name__ == "__main__":
     device = torch.device("cuda")

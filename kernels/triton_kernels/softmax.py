@@ -6,7 +6,7 @@ import triton.language as tl
 def triton_softmax(a_ptr, out_ptr, n_cols, BLOCK_SIZE: tl.constexpr):
     pid = tl.program_id(axis=0)
     row_start = pid * n_cols
-    offset = tl.arange(0, BLOCK_SIZE)
+    offset = tl.arange(0, triton.next_power_of_2(BLOCK_SIZE))
     mask = offset < n_cols
     a = tl.load(a_ptr + row_start + offset, mask=mask, other=float('-inf'))
     max_element = tl.max(a)
@@ -17,13 +17,13 @@ def triton_softmax(a_ptr, out_ptr, n_cols, BLOCK_SIZE: tl.constexpr):
     tl.store(out_ptr + row_start + offset, output, mask=mask)
 
 if __name__ == "__main__":
-    n_rows = 4
-    n_cols = 4
+    n_rows = 5
+    n_cols = 5
     device = torch.device("cuda")
     a = torch.randn((n_rows, n_cols), device=device)
     triton_output = torch.empty_like(a)
-    grid = lambda meta: (4, )
-    triton_softmax[grid](a, triton_output, n_cols, 4)
+    grid = lambda meta: (n_rows, )
+    triton_softmax[grid](a, triton_output, n_cols, n_cols)
     torch_output = torch.softmax(a, dim=-1)
     max_diff = (triton_output - torch_output).abs().max()
     print(max_diff)

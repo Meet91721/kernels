@@ -17,13 +17,16 @@ def triton_softmax(a_ptr, out_ptr, n_cols, BLOCK_SIZE: tl.constexpr):
     tl.store(out_ptr + row_start + offset, output, mask=mask)
 
 if __name__ == "__main__":
-    n_rows = 5
-    n_cols = 5
-    device = torch.device("cuda")
-    a = torch.randn((n_rows, n_cols), device=device)
-    triton_output = torch.empty_like(a)
-    grid = lambda meta: (n_rows, )
-    triton_softmax[grid](a, triton_output, n_cols, n_cols)
-    torch_output = torch.softmax(a, dim=-1)
-    max_diff = (triton_output - torch_output).abs().max()
-    print(max_diff)
+    shapes = [(1, 1), (1, 7), (7, 127), (16, 1023), (32, 1024), (33, 1025), (128, 4096), (64, 5120)]
+    for shape in shapes:
+        n_rows = shape[0]
+        n_cols = shape[1]
+        print(n_rows, n_cols)
+        device = torch.device("cuda")
+        a = torch.randn((n_rows, n_cols), device=device)
+        triton_output = torch.empty_like(a)
+        grid = lambda meta: (n_rows, )
+        triton_softmax[grid](a, triton_output, n_cols, n_cols)
+        torch_output = torch.softmax(a, dim=-1)
+        max_diff = (triton_output - torch_output).abs().max()
+        print(max_diff)

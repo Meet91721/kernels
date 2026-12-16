@@ -34,7 +34,7 @@ if __name__ == "__main__":
         b = torch.randn((shape), device=device)
         output = torch.empty_like(a)
         n_elements = a.numel()
-        output = triton_add(a, b, output)
+        output = triton_add(a, b, output, n_elements)
         torch_output = a + b
         print((torch_output - output).abs().max())
     for shape in benchmark_shapes:
@@ -48,7 +48,7 @@ if __name__ == "__main__":
         for name, fn in [
             ("naive.vec_add", lambda: ref_vector_add(a, b)),
             ("torch.vec_add", lambda: a + b),
-            ("triton_vec_add", lambda: triton_add(a, b, output)),
+            ("triton_vec_add", lambda: triton_add(a, b, output, n_elements)),
         ]:
             ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
             print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")

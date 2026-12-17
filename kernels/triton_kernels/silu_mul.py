@@ -25,7 +25,7 @@ if __name__ == "__main__":
     gpu_info = get_gpu_mem_specs()
     device = torch.device("cuda")
     device = torch.device('cuda')
-    correctness_shape = [(1,), (7,), (1023,), (1024,), (1025,), ] #(33, 2049), (128, 5120), (33, 8193)]
+    correctness_shape = [(1,), (7,), (1023,), (1024,), (1025,), (33, 2049), (128, 5120), (33, 8193)]
     for shape in correctness_shape:
         a = torch.randn(shape, device=device)
         b = torch.randn(shape, device=device)
@@ -35,7 +35,7 @@ if __name__ == "__main__":
         output_torch = F.silu(a) * b
         print((output_triton - output_torch).abs().max())
     benchmark_shapes = [(4096, 5120), (4096, 8192), (2048, 14336)]
-    benchmark_shapes = [(4096,), (5120,), (8192,), (14336,)]
+    # benchmark_shapes = [(4096,), (5120,), (8192,), (14336,)]
     for shape in benchmark_shapes:
         a = torch.randn((shape), device=device)
         b = torch.randn((shape), device=device)

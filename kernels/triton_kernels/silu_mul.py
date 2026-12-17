@@ -41,9 +41,9 @@ if __name__ == "__main__":
         b = torch.randn((shape), device=device)
         output = torch.empty_like(a)
         n_elements = a.numel()
-        total_bytes = a.numel() * 2 * a.element_size()
+        total_bytes = a.numel() * 3 * a.element_size()
         for name, fn in [
-            ("naive.vec_add", lambda: ref_silu_mul(a)),
+            ("naive.vec_add", lambda: ref_silu_mul(a, b)),
             ("torch.vec_add", lambda: F.silu(a) * b),
             ("triton_vec_add", lambda: triton_silu_func(a, b, output)),
         ]:

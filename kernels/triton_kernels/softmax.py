@@ -29,7 +29,7 @@ def triton_softmax_online(a_ptr, out_ptr, n_cols: tl.constexpr):
     l = 0.
     while i * pass_size < n_cols:
         start = curr_row + i * pass_size +  offset
-        mask = start < n_cols
+        mask = start < n_cols + curr_row
         a = tl.load(a_ptr + start, mask=mask, other=float('-inf'))
         max_new = max(max_element, tl.max(a))
         l = l * tl.exp(max_element-max_new) + tl.sum(tl.exp(a - max_new))
@@ -37,10 +37,10 @@ def triton_softmax_online(a_ptr, out_ptr, n_cols: tl.constexpr):
         i+=1
     row_offset = tl.arange(0, triton.next_power_of_2(n_cols))
     mask = row_offset < n_cols
-    a = tl.load(a_ptr + row_offset, mask=mask)
+    a = tl.load(a_ptr + curr_row + row_offset, mask=mask)
     output = tl.exp(a - max_element) * (1 / l)
     mask = row_offset < n_cols
-    tl.store(out_ptr + pid + row_offset , output, mask=mask)
+    tl.store(out_ptr + curr_row + row_offset , output, mask=mask)
 
 def triton_softmax_func(a, triton_output, n_rows, n_cols):
     grid = lambda meta: (n_rows, )
@@ -49,7 +49,7 @@ def triton_softmax_func(a, triton_output, n_rows, n_cols):
     return triton_output
 
 if __name__ == "__main__":
-    correctness_shapes = [(2,7)]
+    correctness_shapes = [(1, 1), (1, 7), (7, 127), (16, 1023), (32, 1024), (33, 1025), (128, 4096), (64, 5120)]
     for shape in correctness_shapes:
         n_rows = shape[0]
         n_cols = shape[1]
@@ -61,7 +61,6 @@ if __name__ == "__main__":
         torch_output = torch.softmax(a, dim=-1)
         max_diff = (triton_output - torch_output).abs().max()
         print(max_diff)
-    exit(0)
 
     benchmark_shapes = [(4096, 2048), (4096, 4096), (4096, 8192), (2048, 5120)]
     for shape in benchmark_shapes:

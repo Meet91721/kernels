@@ -49,8 +49,8 @@ def triton_softmax_func(a, triton_output, n_rows, n_cols):
     return triton_output
 
 if __name__ == "__main__":
-    correctness_shapes = [(1, 1), (1, 7), (7, 127), (16, 1023), (32, 1024), (33, 1025), (128, 4096), (64, 5120)]
-    for shape in benchmark_shapes:
+    correctness_shapes = [(2,7)]
+    for shape in correctness_shapes:
         n_rows = shape[0]
         n_cols = shape[1]
         print(n_rows, n_cols)

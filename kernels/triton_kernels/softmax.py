@@ -21,7 +21,7 @@ def triton_softmax(a_ptr, out_ptr, n_cols, BLOCK_SIZE: tl.constexpr):
 def triton_softmax_online(a_ptr, out_ptr, n_cols, BLOCK_SIZE: tl.constexpr):
     pid = tl.program_id(axis=0)
     # single pass is of 512 (i just wanted to put 4 elements per threads, do not know why)
-    pass_size = 512  # we will strictly keep this in a power of 2 so that tl.arange remains simpler
+    pass_size: tl.constexpr = 512  # we will strictly keep this in a power of 2 so that tl.arange remains simpler
     i = 0
     offset = tl.arange(0, pass_size)
     curr_row = pid * n_cols
@@ -34,8 +34,10 @@ def triton_softmax_online(a_ptr, out_ptr, n_cols, BLOCK_SIZE: tl.constexpr):
         max_new = max(max_element, tl.max(a))
         l = l * tl.exp(max_element-max_new) + tl.sum(tl.exp(a - max_new))
         max_element= max_new
-    output = tl.exp(a - max_element) * (1 / l)
+        i+=1
     row_offset = tl.arange(0, triton.next_power_of_2(n_cols))
+    a = tl.load(a_ptr + start + row_offset, )
+    output = tl.exp(a - max_element) * (1 / l)
     mask = row_offset < n_cols
     tl.store(out_ptr + pid + row_offset , output, mask=mask)
 

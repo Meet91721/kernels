@@ -13,11 +13,12 @@ def triton_silu(a_ptr, out_ptr, n_elements, BLOCK_SIZE: tl.constexpr):
     tl.store(out_ptr + offset, out, mask=mask)
 
 if __name__ == "__main__":
+    device = torch.device('cuda')
     correctness_shape = [(1,), (7,), (1023,), (1024,), (1025,), ] #(33, 2049), (128, 5120), (33, 8193)]
     for shape in correctness_shape:
-        a = torch.randn(shape)
+        a = torch.randn(shape, device=device)
         n_elements = a.numel()
-        grid = lambda meta : ((tl.cdiv(n_elements, meta['BLOCK_SIZE'])), )
+        grid = lambda meta: (triton.cdiv(n_elements, meta['BLOCK_SIZE']), )
         output_triton = torch.empty_like(a)
         triton_silu[grid](a, output_triton, n_elements, 512)
         output_torch = F.silu(a)

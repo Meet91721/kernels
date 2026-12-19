@@ -7,14 +7,13 @@ from kernels.pytorch_kernels.w01_refs import ref_silu_mul
 @triton.jit()
 def triton_silu(a_ptr:torch.Tensor, b_ptr:torch.Tensor, out_ptr:torch.Tensor, a_ptr_row_stride, b_ptr_row_stride, out_ptr_row_stride, n_elements, BLOCK_SIZE: tl.constexpr):
     pid = tl.program_id(axis=0)
-    row_start = pid * BLOCK_SIZE
     offset = tl.arange(0, BLOCK_SIZE)
     mask = offset < n_elements
-    a = tl.load(a_ptr + row_start * a_ptr_row_stride + offset, mask=mask).to(tl.float32)
-    b = tl.load(b_ptr + row_start * b_ptr_row_stride + offset, mask=mask)
+    a = tl.load(a_ptr + pid * a_ptr_row_stride + offset, mask=mask).to(tl.float32)
+    b = tl.load(b_ptr + pid * b_ptr_row_stride + offset, mask=mask)
     sigmoid = 1 / (1 + tl.exp(-a))
     out = a * sigmoid * b
-    tl.store(out_ptr + row_start * out_ptr_row_stride + offset, out, mask=mask, dtype=out_ptr.dtype.element_ty)
+    tl.store(out_ptr + pid * out_ptr_row_stride + offset, out.to(out_ptr.dtype.element_ty), mask=mask)
 
 def triton_silu_func(a:torch.Tensor, b:torch.Tensor, out:torch.Tensor):
     if a.stride(-1) != -1:

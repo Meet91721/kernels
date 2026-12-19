@@ -20,7 +20,7 @@ def triton_vec_add(a_ptr, b_ptr, output_ptr, n_elements, BLOCK_SIZE: tl.constexp
 
 def triton_add(a: torch.Tensor, b: torch.Tensor):
     assert a.shape == b.shape and a.dtype == b.dtype
-    assert a.is_cuda and b.is_cuda and a.is_contiguous and b.is_contiguous
+    assert a.is_cuda and b.is_cuda and a.is_contiguous() and b.is_contiguous()
     n_elements = a.numel()
     out = torch.empty_like(a)
     grid = lambda meta: (triton.cdiv(n_elements, meta['BLOCK_SIZE']), )

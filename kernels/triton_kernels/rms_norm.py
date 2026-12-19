@@ -1,7 +1,52 @@
 import torch, triton
 import triton.language as tl
+from kernels.helpers.bench import get_gpu_mem_specs
+from kernels.pytorch_kernels.w01_refs import ref_rmsnorm
+import torch.nn.functional as F
 
 @triton.jit()
-def triton_rmsnorm(a_ptr, out_ptr):
+def triton_rmsnorm(a_ptr, out_ptr, w_ptr, n_cols, in_row_stride, out_row_stride, BLOCK_SIZE: tl.constexpr, eps=1e-6):
+    pid = tl.program_id(axis=0)
+    in_row_start = pid * in_row_stride
+    out_row_start = pid * out_row_stride
+    offset = tl.arange(0, BLOCK_SIZE)
+    mask = offset < n_cols
+    a = tl.load(a_ptr + in_row_start + offset, mask=mask, other=-float('INF')).to(tl.float32)
+    w = tl.load(w_ptr + offset, mask=mask, other=-float('INF')).to(tl.float32)
+    denominator = tl.sqrt(tl.sum(tl.mul(a, a)) / n_cols + eps)
+    out = a * (1.0 / denominator) * w
+    tl.save(out_ptr + out_row_start + offset, out, mask=mask)
 
-    ...
+def triton_rmsnorm_func(a:torch.Tensor, w:torch.Tensor, n_rows, n_cols):
+    assert a.shape[-1] == w.shape[-1] and a.shape[-1] == n_cols
+    grid = lambda meta: (n_cols, )
+    out = torch.empty_like(a)
+    triton_rmsnorm[grid](a, out, w, n_cols, a.stride(0), out.stride(0), n_rows)
+    return out
+
+if __name__ == "__main__":
+    gpu_info = get_gpu_mem_specs()
+    device = torch.device('cuda')
+    dtypes = [torch.float16, torch.float32]
+    for dtype in dtypes:
+        correctness_shape = [(1, 64), (33, 768), (512, 2048), (2048, 2304), (4096, 4096), (128, 5120)]
+        for shape in correctness_shape:
+            a = torch.randn(shape, device=device, dtype=dtype)
+            w = torch.randn(shape[1], device=device, dtype=dtype)
+            output_triton = triton_rmsnorm_func(a, w, shape[0], shape[1])
+            output_torch = F.rms_norm(a, normalized_shape=(shape[1],), weight=w, eps=1e-6)
+            print((output_triton - output_torch).abs().max())
+    benchmark_shapes = [(4096, 2048), (4096, 5120), (4096, 8192), (2048, 14336)]
+    for dtype in dtypes:
+        for shape in benchmark_shapes:
+            a = torch.randn((shape), device=device, dtype=dtype)
+            b = torch.randn((shape), device=device, dtype=dtype)
+            total_bytes = a.numel() * 3 * a.element_size()
+            for name, fn in [
+                ("naive.silu_mul", lambda: ref_silu_mul(a, b)),
+                ("torch.silu_mul", lambda: F.silu(a) * b),
+                ("triton_silu_mul", lambda: triton_silu_func(a, b)),
+            ]:
+                ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
+                print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")
+            print("-" * 64)

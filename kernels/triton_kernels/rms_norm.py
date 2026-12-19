@@ -33,6 +33,7 @@ if __name__ == "__main__":
     for dtype in dtypes:
         correctness_shape = [(1, 64), (33, 768), (512, 2048), (2048, 2304), (4096, 4096), (128, 5120)]
         for shape in correctness_shape:
+            print(shape)
             a = torch.randn(shape, device=device, dtype=dtype)
             w = torch.randn(shape[1], device=device, dtype=dtype)
             output_triton = triton_rmsnorm_func(a, w, shape[0], shape[1])

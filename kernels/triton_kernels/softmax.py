@@ -44,8 +44,8 @@ def triton_softmax_online(a_ptr, out_ptr, n_cols: tl.constexpr):
 
 def triton_softmax_func(a, triton_output, n_rows, n_cols):
     grid = lambda meta: (n_rows, )
-    # triton_softmax[grid](a, triton_output, n_cols, n_cols)
-    triton_softmax_online[grid](a, triton_output, n_cols)
+    triton_softmax[grid](a, triton_output, n_cols, triton.next_power_of_2(n_cols))
+    # triton_softmax_online[grid](a, triton_output, n_cols)
     return triton_output
 
 if __name__ == "__main__":
@@ -73,7 +73,7 @@ if __name__ == "__main__":
         gpu_info = get_gpu_mem_specs()
         triton_output = torch.empty_like(a)
         grid = lambda meta: (n_rows, )
-        triton_softmax[grid](a, triton_output, n_cols, triton.next_power_of_2(n_cols))
+        triton_softmax[grid](a, triton_output, n_rows, n_cols)
         torch_output = torch.softmax(a, dim=-1)
         max_diff = (triton_output - torch_output).abs().max()
         print(max_diff)

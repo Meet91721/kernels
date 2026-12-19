@@ -44,6 +44,10 @@ def triton_softmax_online(a_ptr, out_ptr, n_cols: tl.constexpr):
     tl.store(out_ptr + curr_row + row_offset , output, mask=mask)
 
 def triton_softmax_func(a: torch.Tensor, triton_output: torch.Tensor, n_rows, n_cols, num_warps=4):
+    if triton_output.stride(-1) != 1:
+        triton_output = triton_output.contiguous()
+    if a.stride(-1) != 1:
+        a = a.contiguous()
     grid = lambda meta: (n_rows, )
     triton_softmax[grid](a, triton_output, a.stride(0), triton_output.stride(0), n_cols, triton.next_power_of_2(n_cols), num_warps=num_warps)
     # triton_softmax_online[grid](a, triton_output, n_cols)
@@ -51,6 +55,7 @@ def triton_softmax_func(a: torch.Tensor, triton_output: torch.Tensor, n_rows, n_
 
 if __name__ == "__main__":
     correctness_shapes = [(1, 1), (1, 7), (7, 127), (16, 1023), (32, 1024), (33, 1025), (128, 4096), (64, 5120)]
+    gpu_info = get_gpu_mem_specs()
     for shape in correctness_shapes:
         n_rows = shape[0]
         n_cols = shape[1]
@@ -76,7 +81,6 @@ if __name__ == "__main__":
             device = torch.device("cuda")
             a = torch.randn((n_rows, n_cols), device=device)
             total_bytes = a.numel() * a.element_size() * 2
-            gpu_info = get_gpu_mem_specs()
             triton_output = torch.empty_like(a)
             grid = lambda meta: (n_rows, )
             for name, fn in [

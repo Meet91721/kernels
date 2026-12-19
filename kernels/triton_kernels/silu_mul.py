@@ -15,7 +15,9 @@ def triton_silu(a_ptr: torch.Tensor, b_ptr: torch.Tensor, out_ptr: torch.Tensor,
     out = a * sigmoid * b
     tl.store(out_ptr + offset, out.to(out_ptr.dtype.element_ty), mask=mask)
 
-def triton_silu_func(a, b, out):
+def triton_silu_func(a:torch.Tensor, b:torch.Tensor, out:torch.Tensor):
+    assert a.shape == b.shape and a.dtype == b.dtype
+    assert a.is_contiguous() and b.is_contiguous()
     n_elements = a.numel()
     grid = lambda meta: (triton.cdiv(n_elements, meta['BLOCK_SIZE']), )
     triton_silu[grid](a, b, out, n_elements, 512)

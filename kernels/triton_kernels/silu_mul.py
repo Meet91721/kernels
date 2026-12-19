@@ -5,20 +5,27 @@ from kernels.helpers.bench import do_bench, get_gpu_mem_specs
 from kernels.pytorch_kernels.w01_refs import ref_silu_mul
 
 @triton.jit()
-def triton_silu(a_ptr, b_ptr, out_ptr, n_elements, BLOCK_SIZE: tl.constexpr):
+def triton_silu(a_ptr:torch.Tensor, b_ptr:torch.Tensor, out_ptr:torch.Tensor, a_ptr_row_stride, b_ptr_row_stride, out_ptr_row_stride, n_elements, BLOCK_SIZE: tl.constexpr):
     pid = tl.program_id(axis=0)
-    offset = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
+    row_start = pid * BLOCK_SIZE
+    offset = tl.arange(0, BLOCK_SIZE)
     mask = offset < n_elements
-    a = tl.load(a_ptr + offset, mask=mask)
-    b = tl.load(b_ptr + offset, mask=mask)
+    a = tl.load(a_ptr + row_start * a_ptr_row_stride + offset, mask=mask).to(tl.float32)
+    b = tl.load(b_ptr + row_start * b_ptr_row_stride + offset, mask=mask)
     sigmoid = 1 / (1 + tl.exp(-a))
     out = a * sigmoid * b
-    tl.store(out_ptr + offset, out, mask=mask)
+    tl.store(out_ptr + row_start * out_ptr_row_stride + offset, out, mask=mask, dtype=out_ptr.dtype.element_ty)
 
-def triton_silu_func(a, b, out):
+def triton_silu_func(a:torch.Tensor, b:torch.Tensor, out:torch.Tensor):
+    if a.stride(-1) != -1:
+        a.contiguous()
+    if b.stride(-1) != -1:
+        b.contiguous()
+    if out.stride(-1) != -1:
+        out.contiguous()
     n_elements = a.numel()
     grid = lambda meta: (triton.cdiv(n_elements, meta['BLOCK_SIZE']), )
-    triton_silu[grid](a, b, out, n_elements, 512)
+    triton_silu[grid](a, b, out, a.stride(0), b.stride(0), out.stride(0), n_elements, 512)
     return out
 
 if __name__ == "__main__":
@@ -43,9 +50,9 @@ if __name__ == "__main__":
         n_elements = a.numel()
         total_bytes = a.numel() * 3 * a.element_size()
         for name, fn in [
-            ("naive.vec_add", lambda: ref_silu_mul(a, b)),
-            ("torch.vec_add", lambda: F.silu(a) * b),
-            ("triton_vec_add", lambda: triton_silu_func(a, b, output)),
+            ("naive.silu_mul", lambda: ref_silu_mul(a, b)),
+            ("torch.silu_mul", lambda: F.silu(a) * b),
+            ("triton_silu_mul", lambda: triton_silu_func(a, b, output)),
         ]:
             ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
             print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")

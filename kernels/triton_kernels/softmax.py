@@ -7,15 +7,15 @@ import triton.language as tl
 def triton_softmax(a_ptr, out_ptr, n_cols, BLOCK_SIZE: tl.constexpr):
     pid = tl.program_id(axis=0)
     row_start = pid * n_cols
-    offset = tl.arange(0, triton.next_power_of_2(BLOCK_SIZE))
+    offset = tl.arange(0, BLOCK_SIZE)
     mask = offset < n_cols
-    a = tl.load(a_ptr + row_start + offset, mask=mask, other=float('-inf'))
+    a = tl.load(a_ptr + row_start + offset, mask=mask, other=-float('inf')).to(tl.float32)
     max_element = tl.max(a)
     a = a - max_element
     exps = tl.exp(a)
     exps_sum = tl.sum(exps)
     output = exps / exps_sum
-    tl.store(out_ptr + row_start + offset, output, mask=mask)
+    tl.store(out_ptr + row_start + offset, output.to(out_ptr.dtype.element_ty), mask=mask)
 
 @triton.jit()
 def triton_softmax_online(a_ptr, out_ptr, n_cols: tl.constexpr):
@@ -73,7 +73,7 @@ if __name__ == "__main__":
         gpu_info = get_gpu_mem_specs()
         triton_output = torch.empty_like(a)
         grid = lambda meta: (n_rows, )
-        triton_softmax[grid](a, triton_output, n_cols, n_cols)
+        triton_softmax[grid](a, triton_output, n_cols, triton.next_power_of_2(n_cols))
         torch_output = torch.softmax(a, dim=-1)
         max_diff = (triton_output - torch_output).abs().max()
         print(max_diff)

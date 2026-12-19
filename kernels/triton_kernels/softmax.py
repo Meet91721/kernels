@@ -6,7 +6,7 @@ from kernels.helpers.bench import do_bench, get_gpu_mem_specs
 @triton.jit()
 def triton_softmax(a_ptr, out_ptr, in_row_stride, out_row_stride, n_cols, BLOCK_SIZE: tl.constexpr):
     pid = tl.program_id(axis=0)
-    row_start = pid * n_cols * in_row_stride
+    row_start = pid * in_row_stride
     offset = tl.arange(0, BLOCK_SIZE)
     mask = offset < n_cols
     a = tl.load(a_ptr + row_start + offset, mask=mask, other=-float('inf')).to(tl.float32)
@@ -15,7 +15,7 @@ def triton_softmax(a_ptr, out_ptr, in_row_stride, out_row_stride, n_cols, BLOCK_
     exps = tl.exp(a)
     exps_sum = tl.sum(exps)
     output = exps / exps_sum
-    output_row_start = pid * n_cols * out_row_stride
+    output_row_start = pid * out_row_stride
     tl.store(out_ptr + output_row_start + offset, output.to(out_ptr.dtype.element_ty), mask=mask)
 
 @triton.jit()

@@ -39,20 +39,19 @@ if __name__ == "__main__":
             output_triton = triton_rmsnorm_func(a, w, shape[0], shape[1])
             output_torch = F.rms_norm(a, normalized_shape=(shape[1],), weight=w, eps=1e-6)
             print((output_triton - output_torch).abs().max())
-    benchmark_shapes = [(4096, 2048), (4096, 5120), (4096, 8192), (2048, 14336)]
     D = [2048, 2304, 4096]
     M = [1, 16, 512, 2048, 8192]
     for dtype in dtypes:
         for m in M:
             for d in D:
                 shape = (m,d)
-                a = torch.randn((shape), device=device, dtype=dtype)
-                b = torch.randn((shape), device=device, dtype=dtype)
+                a = torch.randn(shape, device=device, dtype=dtype)
+                b = torch.randn((shape[1]), device=device, dtype=dtype)
                 total_bytes = a.numel() * 3 * a.element_size()
                 for name, fn in [
                     ("naive.rms_norm", lambda: ref_rmsnorm(a, b)),
-                    ("torch.rms_norm", lambda: F.rms_norm(a, normalized_shape=(shape[1],), weight=w, eps=1e-6)),
-                    ("triton_rms_norm", lambda: triton_rmsnorm_func(a, w, shape[0], shape[1])),
+                    ("torch.rms_norm", lambda: F.rms_norm(a, normalized_shape=(shape[1],), weight=b, eps=1e-6)),
+                    ("triton_rms_norm", lambda: triton_rmsnorm_func(a, b, shape[0], shape[1])),
                 ]:
                     ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
                     print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")

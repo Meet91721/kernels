@@ -47,7 +47,7 @@ if __name__ == "__main__":
                 shape = (m,d)
                 a = torch.randn(shape, device=device, dtype=dtype)
                 b = torch.randn((shape[1]), device=device, dtype=dtype)
-                total_bytes = a.numel() * 3 * a.element_size()
+                total_bytes = a.numel() * 2 * a.element_size() + b.numel() * 1 * b.element_size()
                 for name, fn in [
                     ("naive.rms_norm", lambda: ref_rmsnorm(a, b)),
                     ("torch.rms_norm", lambda: F.rms_norm(a, normalized_shape=(shape[1],), weight=b, eps=1e-6)),

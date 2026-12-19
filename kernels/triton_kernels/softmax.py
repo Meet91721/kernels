@@ -1,7 +1,7 @@
 import torch, triton
-from pytorch_kernels.w01_refs import ref_row_softmax
-from helpers.bench import do_bench, get_gpu_mem_specs
 import triton.language as tl
+from kernels.pytorch_kernels.w01_refs import ref_row_softmax
+from kernels.helpers.bench import do_bench, get_gpu_mem_specs
 
 @triton.jit()
 def triton_softmax(a_ptr, out_ptr, n_cols, BLOCK_SIZE: tl.constexpr):

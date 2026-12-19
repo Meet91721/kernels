@@ -4,9 +4,9 @@ from kernels.pytorch_kernels.w01_refs import ref_row_softmax
 from kernels.helpers.bench import do_bench, get_gpu_mem_specs
 
 @triton.jit()
-def triton_softmax(a_ptr, out_ptr, n_cols, BLOCK_SIZE: tl.constexpr):
+def triton_softmax(a_ptr, out_ptr, in_row_stride, out_row_stride, n_cols, BLOCK_SIZE: tl.constexpr):
     pid = tl.program_id(axis=0)
-    row_start = pid * n_cols
+    row_start = pid * n_cols * in_row_stride
     offset = tl.arange(0, BLOCK_SIZE)
     mask = offset < n_cols
     a = tl.load(a_ptr + row_start + offset, mask=mask, other=-float('inf')).to(tl.float32)
@@ -42,9 +42,9 @@ def triton_softmax_online(a_ptr, out_ptr, n_cols: tl.constexpr):
     mask = row_offset < n_cols
     tl.store(out_ptr + curr_row + row_offset , output, mask=mask)
 
-def triton_softmax_func(a, triton_output, n_rows, n_cols, num_warps=4):
-    grid = lambda meta: (n_rows, )
-    triton_softmax[grid](a, triton_output, n_cols, triton.next_power_of_2(n_cols))
+def triton_softmax_func(a, triton_output, n_rows, n_cols, in_row_stride=1, out_row_stride=1, num_warps=4):
+    grid = lambda: (n_rows, )
+    triton_softmax[grid](a, triton_output, in_row_stride, out_row_stride, n_cols, triton.next_power_of_2(n_cols * in_row_stride), num_warps=num_warps)
     # triton_softmax_online[grid](a, triton_output, n_cols)
     return triton_output
 
@@ -81,7 +81,7 @@ if __name__ == "__main__":
             for name, fn in [
                 ("naive.softmax", lambda: ref_row_softmax(a)),
                 ("torch.softmax", lambda: torch.softmax(a, dim=-1)),
-                ("triton_softmax", lambda: triton_softmax_func(a, triton_output, n_rows, n_cols, num_warps)),
+                ("triton_softmax", lambda: triton_softmax_func(a, triton_output, n_rows, n_cols, num_warps=num_warps)),
             ]:
                 ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
                 print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")

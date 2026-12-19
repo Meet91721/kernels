@@ -66,7 +66,7 @@ if __name__ == "__main__":
     num_warps = [2, 4, 8]
     for num_warp in num_warps:
         print("-" * 64)
-        print("NUM WARPS: " + num_warps)
+        print("NUM WARPS: " + num_warp)
         print("-" * 64)
         for shape in benchmark_shapes:
             n_rows = shape[0]

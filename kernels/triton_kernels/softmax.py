@@ -7,7 +7,7 @@ from kernels.helpers.bench import do_bench, get_gpu_mem_specs
 def triton_softmax(a_ptr, out_ptr, in_row_stride, out_row_stride, n_cols, BLOCK_SIZE: tl.constexpr):
     pid = tl.program_id(axis=0)
     row_start = pid * n_cols * in_row_stride
-    offset = tl.arange(0, BLOCK_SIZE)
+    offset = tl.arange(0, triton.next_power_of_2(BLOCK_SIZE * in_row_stride))
     mask = offset < n_cols
     a = tl.load(a_ptr + row_start + offset, mask=mask, other=-float('inf')).to(tl.float32)
     max_element = tl.max(a)
@@ -15,7 +15,9 @@ def triton_softmax(a_ptr, out_ptr, in_row_stride, out_row_stride, n_cols, BLOCK_
     exps = tl.exp(a)
     exps_sum = tl.sum(exps)
     output = exps / exps_sum
-    tl.store(out_ptr + row_start + offset, output.to(out_ptr.dtype.element_ty), mask=mask)
+    output_row_start = pid * n_cols * out_row_stride
+    output_offset = tl.arange(0, triton.next_power_of_2(BLOCK_SIZE * out_row_stride))
+    tl.store(out_ptr + output_row_start + output_offset, output.to(out_ptr.dtype.element_ty), mask=mask)
 
 @triton.jit()
 def triton_softmax_online(a_ptr, out_ptr, n_cols: tl.constexpr):
@@ -44,7 +46,7 @@ def triton_softmax_online(a_ptr, out_ptr, n_cols: tl.constexpr):
 
 def triton_softmax_func(a, triton_output, n_rows, n_cols, in_row_stride=1, out_row_stride=1, num_warps=4):
     grid = lambda meta: (n_rows, )
-    triton_softmax[grid](a, triton_output, in_row_stride, out_row_stride, n_cols, triton.next_power_of_2(n_cols * in_row_stride), num_warps=num_warps)
+    triton_softmax[grid](a, triton_output, in_row_stride, out_row_stride, n_cols, n_cols, num_warps=num_warps)
     # triton_softmax_online[grid](a, triton_output, n_cols)
     return triton_output
 

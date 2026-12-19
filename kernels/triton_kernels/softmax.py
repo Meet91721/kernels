@@ -43,7 +43,7 @@ def triton_softmax_online(a_ptr, out_ptr, n_cols: tl.constexpr):
     tl.store(out_ptr + curr_row + row_offset , output, mask=mask)
 
 def triton_softmax_func(a, triton_output, n_rows, n_cols, in_row_stride=1, out_row_stride=1, num_warps=4):
-    grid = lambda: (n_rows, )
+    grid = lambda meta: (n_rows, )
     triton_softmax[grid](a, triton_output, in_row_stride, out_row_stride, n_cols, triton.next_power_of_2(n_cols * in_row_stride), num_warps=num_warps)
     # triton_softmax_online[grid](a, triton_output, n_cols)
     return triton_output

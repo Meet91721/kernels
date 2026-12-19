@@ -5,15 +5,15 @@ from kernels.helpers.bench import do_bench, get_gpu_mem_specs
 from kernels.pytorch_kernels.w01_refs import ref_silu_mul
 
 @triton.jit()
-def triton_silu(a_ptr, b_ptr, out_ptr, n_elements, BLOCK_SIZE: tl.constexpr):
+def triton_silu(a_ptr: torch.Tensor, b_ptr: torch.Tensor, out_ptr: torch.Tensor, n_elements, BLOCK_SIZE: tl.constexpr):
     pid = tl.program_id(axis=0)
     offset = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
     mask = offset < n_elements
-    a = tl.load(a_ptr + offset, mask=mask)
+    a = tl.load(a_ptr + offset, mask=mask).to(tl.float32)
     b = tl.load(b_ptr + offset, mask=mask)
     sigmoid = 1 / (1 + tl.exp(-a))
     out = a * sigmoid * b
-    tl.store(out_ptr + offset, out, mask=mask)
+    tl.store(out_ptr + offset, out.to(out_ptr.dtype.element_ty), mask=mask)
 
 def triton_silu_func(a, b, out):
     n_elements = a.numel()

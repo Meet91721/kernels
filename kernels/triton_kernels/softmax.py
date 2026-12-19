@@ -73,10 +73,6 @@ if __name__ == "__main__":
         gpu_info = get_gpu_mem_specs()
         triton_output = torch.empty_like(a)
         grid = lambda meta: (n_rows, )
-        triton_softmax[grid](a, triton_output, n_rows, n_cols)
-        torch_output = torch.softmax(a, dim=-1)
-        max_diff = (triton_output - torch_output).abs().max()
-        print(max_diff)
         for name, fn in [
             ("naive.vec_add", lambda: ref_row_softmax(a)),
             ("torch.vec_add", lambda: torch.softmax(a, dim=-1)),

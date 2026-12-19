@@ -8,20 +8,22 @@ import torch.nn.functional as F
 def triton_rmsnorm(a_ptr, out_ptr, w_ptr, n_cols, in_row_stride, out_row_stride, BLOCK_SIZE: tl.constexpr, eps=1e-6):
     pid = tl.program_id(axis=0)
     in_row_start = pid * in_row_stride
+    in_row_start = pid * n_cols
     out_row_start = pid * out_row_stride
+    out_row_start = pid * n_cols
     offset = tl.arange(0, BLOCK_SIZE)
     mask = offset < n_cols
     a = tl.load(a_ptr + in_row_start + offset, mask=mask, other=-float('INF')).to(tl.float32)
     w = tl.load(w_ptr + offset, mask=mask, other=-float('INF')).to(tl.float32)
     denominator = tl.sqrt(tl.sum(tl.mul(a, a)) / n_cols + eps)
     out = a * (1.0 / denominator) * w
-    tl.save(out_ptr + out_row_start + offset, out, mask=mask)
+    tl.store(out_ptr + out_row_start + offset, out.to(out_ptr.dtype.element_ty), mask=mask)
 
 def triton_rmsnorm_func(a:torch.Tensor, w:torch.Tensor, n_rows, n_cols):
     assert a.shape[-1] == w.shape[-1] and a.shape[-1] == n_cols
-    grid = lambda meta: (n_cols, )
+    grid = lambda meta: (n_rows, )
     out = torch.empty_like(a)
-    triton_rmsnorm[grid](a, out, w, n_cols, a.stride(0), out.stride(0), n_rows)
+    triton_rmsnorm[grid](a, out, w, n_cols, a.stride(0), out.stride(0), triton.next_power_of_2(n_cols))
     return out
 
 if __name__ == "__main__":

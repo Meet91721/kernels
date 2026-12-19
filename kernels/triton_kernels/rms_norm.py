@@ -8,9 +8,7 @@ import torch.nn.functional as F
 def triton_rmsnorm(a_ptr, out_ptr, w_ptr, n_cols, in_row_stride, out_row_stride, BLOCK_SIZE: tl.constexpr, eps=1e-6):
     pid = tl.program_id(axis=0)
     in_row_start = pid * in_row_stride
-    in_row_start = pid * n_cols
     out_row_start = pid * out_row_stride
-    out_row_start = pid * n_cols
     offset = tl.arange(0, BLOCK_SIZE)
     mask = offset < n_cols
     a = tl.load(a_ptr + in_row_start + offset, mask=mask, other=0).to(tl.float32)
@@ -19,40 +17,44 @@ def triton_rmsnorm(a_ptr, out_ptr, w_ptr, n_cols, in_row_stride, out_row_stride,
     out = a * (1.0 / denominator) * w
     tl.store(out_ptr + out_row_start + offset, out.to(out_ptr.dtype.element_ty), mask=mask)
 
-def triton_rmsnorm_func(a:torch.Tensor, w:torch.Tensor, n_rows, n_cols):
+def triton_rmsnorm_func(a:torch.Tensor, w:torch.Tensor, n_rows, n_cols, num_warps):
     assert a.shape[-1] == w.shape[-1] and a.shape[-1] == n_cols
     grid = lambda meta: (n_rows, )
     out = torch.empty_like(a)
-    triton_rmsnorm[grid](a, out, w, n_cols, a.stride(0), out.stride(0), triton.next_power_of_2(n_cols))
+    triton_rmsnorm[grid](a, out, w, n_cols, a.stride(0), out.stride(0), triton.next_power_of_2(n_cols), num_warps=num_warps)
     return out
 
 if __name__ == "__main__":
     gpu_info = get_gpu_mem_specs()
     device = torch.device('cuda')
     dtypes = [torch.float16, torch.float32]
-    for dtype in dtypes:
-        correctness_shape = [(1, 64), (33, 768), (512, 2048), (2048, 2304), (4096, 4096), (128, 5120)]
-        for shape in correctness_shape:
-            print(shape)
-            a = torch.randn(shape, device=device, dtype=dtype)
-            w = torch.randn(shape[1], device=device, dtype=dtype)
-            output_triton = triton_rmsnorm_func(a, w, shape[0], shape[1])
-            output_torch = F.rms_norm(a, normalized_shape=(shape[1],), weight=w, eps=1e-6)
-            print((output_triton - output_torch).abs().max())
+    num_warps = [2, 4, 8]
+    for num_warp in num_warps:
+        for dtype in dtypes:
+            correctness_shape = [(1, 64), (33, 768), (512, 2048), (2048, 2304), (4096, 4096), (128, 5120)]
+            for shape in correctness_shape:
+                print(shape)
+                a = torch.randn(shape, device=device, dtype=dtype)
+                w = torch.randn(shape[1], device=device, dtype=dtype)
+                output_triton = triton_rmsnorm_func(a, w, shape[0], shape[1], num_warps=num_warp)
+                output_torch = F.rms_norm(a, normalized_shape=(shape[1],), weight=w, eps=1e-6)
+                print((output_triton - output_torch).abs().max())
     D = [2048, 2304, 4096]
     M = [1, 16, 512, 2048, 8192]
-    for dtype in dtypes:
-        for m in M:
-            for d in D:
-                shape = (m,d)
-                a = torch.randn(shape, device=device, dtype=dtype)
-                b = torch.randn((shape[1]), device=device, dtype=dtype)
-                total_bytes = a.numel() * 2 * a.element_size() + b.numel() * 1 * b.element_size()
-                for name, fn in [
-                    ("naive.rms_norm", lambda: ref_rmsnorm(a, b)),
-                    ("torch.rms_norm", lambda: F.rms_norm(a, normalized_shape=(shape[1],), weight=b, eps=1e-6)),
-                    ("triton_rms_norm", lambda: triton_rmsnorm_func(a, b, shape[0], shape[1])),
-                ]:
-                    ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
-                    print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")
-                print("-" * 64)
+    num_warps = [2, 4, 8]
+    for num_warp in num_warps:
+        for dtype in dtypes:
+            for m in M:
+                for d in D:
+                    shape = (m,d)
+                    a = torch.randn(shape, device=device, dtype=dtype)
+                    b = torch.randn((shape[1]), device=device, dtype=dtype)
+                    total_bytes = a.numel() * 2 * a.element_size() + b.numel() * 1 * b.element_size()
+                    for name, fn in [
+                        ("naive.rms_norm", lambda: ref_rmsnorm(a, b)),
+                        ("torch.rms_norm", lambda: F.rms_norm(a, normalized_shape=(shape[1],), weight=b, eps=1e-6)),
+                        ("triton_rms_norm", lambda: triton_rmsnorm_func(a, b, shape[0], shape[1], num_warps=num_warp)),
+                    ]:
+                        ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
+                        print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")
+                    print("-" * 64)

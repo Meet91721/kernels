@@ -13,8 +13,8 @@ def triton_rmsnorm(a_ptr, out_ptr, w_ptr, n_cols, in_row_stride, out_row_stride,
     mask = offset < n_cols
     a = tl.load(a_ptr + in_row_start + offset, mask=mask, other=0).to(tl.float32)
     w = tl.load(w_ptr + offset, mask=mask, other=0).to(tl.float32)
-    denominator = tl.sqrt(tl.sum(tl.mul(a, a)) / n_cols + eps)
-    out = a * (1.0 / denominator) * w
+    denominator = tl.rsqrt(tl.sum(tl.mul(a, a)) / n_cols + eps)
+    out = a * denominator * w
     tl.store(out_ptr + out_row_start + offset, out.to(out_ptr.dtype.element_ty), mask=mask)
 
 def triton_rmsnorm_func(a:torch.Tensor, w:torch.Tensor, n_rows, n_cols, num_warps):

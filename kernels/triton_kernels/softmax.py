@@ -81,7 +81,7 @@ if __name__ == "__main__":
             for name, fn in [
                 ("naive.softmax", lambda: ref_row_softmax(a)),
                 ("torch.softmax", lambda: torch.softmax(a, dim=-1)),
-                ("triton_softmax", lambda: triton_softmax_func(a, triton_output, n_rows, n_cols, num_warps=num_warps)),
+                ("triton_softmax", lambda: triton_softmax_func(a, triton_output, n_rows, n_cols, num_warps=num_warp)),
             ]:
                 ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
                 print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")

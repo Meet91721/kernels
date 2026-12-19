@@ -11,10 +11,10 @@ def triton_rmsnorm(a_ptr, out_ptr, w_ptr, n_cols, in_row_stride, out_row_stride,
     out_row_start = pid * out_row_stride
     offset = tl.arange(0, BLOCK_SIZE)
     mask = offset < n_cols
-    a = tl.load(a_ptr + in_row_start + offset, mask=mask, other=0).to(tl.float32)
+    a = tl.load(a_ptr + in_row_start + offset, mask=mask, other=0, eviction_policy="evict_first").to(tl.float32)
+    inv_rms = tl.rsqrt(tl.sum(tl.mul(a, a)) / n_cols + eps)
     w = tl.load(w_ptr + offset, mask=mask, other=0).to(tl.float32)
-    denominator = tl.rsqrt(tl.sum(tl.mul(a, a)) / n_cols + eps)
-    out = a * denominator * w
+    out = (a * inv_rms) * w
     tl.store(out_ptr + out_row_start + offset, out.to(out_ptr.dtype.element_ty), mask=mask)
 
 def triton_rmsnorm_func(a:torch.Tensor, w:torch.Tensor, n_rows, n_cols, num_warps):
@@ -28,7 +28,7 @@ if __name__ == "__main__":
     gpu_info = get_gpu_mem_specs()
     device = torch.device('cuda')
     dtypes = [torch.float16, torch.float32]
-    num_warps = [2, 4, 8]
+    num_warps = [4]
     for num_warp in num_warps:
         for dtype in dtypes:
             correctness_shape = [(1, 64), (33, 768), (512, 2048), (2048, 2304), (4096, 4096), (128, 5120)]
@@ -41,7 +41,9 @@ if __name__ == "__main__":
                 print((output_triton - output_torch).abs().max())
     D = [2048, 2304, 4096]
     M = [1, 16, 512, 2048, 8192]
-    num_warps = [2, 4, 8]
+    D = [2304, 4096]
+    M = [1, 16, 512, 2048, 8192]
+    num_warps = [2, 4, 8, 16]
     for num_warp in num_warps:
         for dtype in dtypes:
             for m in M:

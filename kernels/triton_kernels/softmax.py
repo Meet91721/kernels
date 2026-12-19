@@ -42,7 +42,7 @@ def triton_softmax_online(a_ptr, out_ptr, n_cols: tl.constexpr):
     mask = row_offset < n_cols
     tl.store(out_ptr + curr_row + row_offset , output, mask=mask)
 
-def triton_softmax_func(a, triton_output, n_rows, n_cols):
+def triton_softmax_func(a, triton_output, n_rows, n_cols, num_warps=4):
     grid = lambda meta: (n_rows, )
     triton_softmax[grid](a, triton_output, n_cols, triton.next_power_of_2(n_cols))
     # triton_softmax_online[grid](a, triton_output, n_cols)
@@ -63,21 +63,23 @@ if __name__ == "__main__":
         print(max_diff)
 
     benchmark_shapes = [(4096, 2048), (4096, 4096), (4096, 8192), (2048, 5120)]
-    for shape in benchmark_shapes:
-        n_rows = shape[0]
-        n_cols = shape[1]
-        print(n_rows, n_cols)
-        device = torch.device("cuda")
-        a = torch.randn((n_rows, n_cols), device=device)
-        total_bytes = a.numel() * a.element_size() * 2
-        gpu_info = get_gpu_mem_specs()
-        triton_output = torch.empty_like(a)
-        grid = lambda meta: (n_rows, )
-        for name, fn in [
-            ("naive.vec_add", lambda: ref_row_softmax(a)),
-            ("torch.vec_add", lambda: torch.softmax(a, dim=-1)),
-            ("triton_vec_add", lambda: triton_softmax_func(a, triton_output, n_rows, n_cols)),
-        ]:
-            ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
-            print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")
-        print("-" * 64)
+    num_warps = [2, 4, 8]
+    for num_warp in num_warps:
+        for shape in benchmark_shapes:
+            n_rows = shape[0]
+            n_cols = shape[1]
+            print(n_rows, n_cols)
+            device = torch.device("cuda")
+            a = torch.randn((n_rows, n_cols), device=device)
+            total_bytes = a.numel() * a.element_size() * 2
+            gpu_info = get_gpu_mem_specs()
+            triton_output = torch.empty_like(a)
+            grid = lambda meta: (n_rows, )
+            for name, fn in [
+                ("naive.softmax", lambda: ref_row_softmax(a)),
+                ("torch.softmax", lambda: torch.softmax(a, dim=-1)),
+                ("triton_softmax", lambda: triton_softmax_func(a, triton_output, n_rows, n_cols, num_warps)),
+            ]:
+                ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
+                print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")
+            print("-" * 64)

@@ -241,6 +241,13 @@ def add2_spec(x: Float32[200,]) -> Float32[200,]:
 @triton.jit
 def add_mask2_kernel(x_ptr, z_ptr, N0, B0: tl.constexpr):
     # Finish me!
+    pid = tl.program_id(axis=0)
+    off_x = tl.arange(0, B0)
+    mask = pid * off_x < N0
+    x = tl.load(x_ptr + off_x + pid * B0, mask=mask, other=0.)
+    x = x + 10
+    tl.store(z_ptr + off_x + pid * B0, x, mask=mask)
+    # Finish me!
     return
 
 

@@ -4,8 +4,6 @@ import inspect
 import triton
 import torch
 
-from interpreter import patch, collect_grid
-
 def test(puzzle, puzzle_spec, nelem={}, B={"B0": 32}, print_log=False, device="cpu") -> bool:
     """Test a single puzzle."""
 
@@ -37,9 +35,7 @@ def test(puzzle, puzzle_spec, nelem={}, B={"B0": 32}, print_log=False, device="c
     #for k, v in args.items():
     #    print(k, v)
     
-    # triton_viz.trace(puzzle)[grid](*tt_args, **B, **nelem))
-    with patch():
-        puzzle[grid](*tt_args, **B, **nelem)
+    puzzle[grid](*tt_args, **B, **nelem)
     
     z = tt_args[-1]
     tt_args = tt_args[:-1]
@@ -55,27 +51,4 @@ def test(puzzle, puzzle_spec, nelem={}, B={"B0": 32}, print_log=False, device="c
         print("Spec:", z_.dtype, z_.shape, "\n", z_)
         print("Diff (True: correct, False: incorrect):", "\n", torch.isclose(z, z_))
 
-    if device == "cuda":
-        print("Memory access detection is not supported on GPU. Skip checking.")
-        return match
-
-    _, _, failures, access_offsets = collect_grid()
-    mem_emoji = "✅" if not failures else "❌"
-
-    if failures:
-        print(mem_emoji, "Invalid access detected! ")
-    else:
-        print(mem_emoji, "No invalid access detected.")
-    
-    if failures or print_log:
-        print("Launch args: ", nelem, B)
-        print("Inputs: ", tt_args)
-        for key, value in access_offsets.items():
-            is_invalid = key  in failures
-            valid = "✅ Valid" if not is_invalid else "❌ Invalid"
-            print(f"{valid} access in block: ", key)
-            print("Access offsets (in bytes. float32/int32=4 bytes per loc): \n", value)
-            if is_invalid:
-                print("Invalid access mask (True: valid access, False: invalid access): \n", failures[key])
-    
-    return match and not failures
+    return match

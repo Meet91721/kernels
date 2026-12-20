@@ -399,15 +399,15 @@ def mul_relu_block_back_kernel(
     block_id_i = tl.program_id(0)
     block_id_j = tl.program_id(1)
     # Finish me!
-    offset_i = block_id_i * B0 + tl.arange(0,B0)
-    offset_j = block_id_j * B1 + tl.arange(0,B1)
+    offset_i = block_id_i * B0 + tl.arange(0,B0)[None,:]
+    offset_j = block_id_j * B1 + tl.arange(0,B1)[:,None]
     mask_i = offset_i < N0
     mask_j = offset_j < N1
     range = offset_i + offset_j * N0
 
     x = tl.load(x_ptr + range, mask=mask_i*mask_j)
     dx = tl.load(dx_ptr + range, mask=mask_i*mask_j)
-    y = tl.load(y_ptr + offset_j, mask=mask_j)[:,None]
+    y = tl.load(y_ptr + offset_j, mask=mask_j)
     sign = tl.where(x < 0, -1.0, 1.0)
 
     out = tl.maximum(sign * y, 0.0) * dx

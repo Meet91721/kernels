@@ -351,11 +351,11 @@ def mul_relu_block_kernel(
     offset_x = tl.arange(0,B0)[None,:]
     offset_y = tl.arange(0,B1)[:,None]
 
-    mask_x = offset_x < N0
-    mask_y = offset_y < N1
+    mask_x = block_id_x * N0 + offset_x < N0
+    mask_y = block_id_y * N1 + offset_y < N1
 
-    x = tl.load(x_ptr + offset_x, mask=mask_x)
-    y = tl.load(y_ptr + offset_y, mask=mask_y)
+    x = tl.load(x_ptr + block_id_x * N0 + offset_x, mask=mask_x)
+    y = tl.load(y_ptr + block_id_y * N1 + offset_y, mask=mask_y)
 
     out = tl.maximum(x * y, 0.0)
     range = offset_x+offset_y

@@ -405,14 +405,14 @@ def mul_relu_block_back_kernel(
     mask_j = offset_j < N1
     range = offset_i + offset_j * N0
 
-    x = tl.load(x_ptr + range, mask=mask_i*mask_j)
-    dx = tl.load(dx_ptr + range, mask=mask_i*mask_j)
+    x = tl.load(x_ptr + range, mask=mask_i&mask_j)
+    dz = tl.load(dz_ptr + range, mask=mask_i&mask_j)
     y = tl.load(y_ptr + offset_j, mask=mask_j)
-    sign = tl.where(x < 0, -1.0, 1.0)
+    sign = tl.where(x <= 0, -1.0, 1.0)
 
-    out = tl.maximum(sign * y, 0.0) * dx
+    out = tl.maximum(sign * y, 0.0) * dz * sign
 
-    tl.store(dz_ptr + range, out, mask=mask_i*mask_j)
+    tl.store(dx_ptr + range, out, mask=mask_i&mask_j)
     return
 
 

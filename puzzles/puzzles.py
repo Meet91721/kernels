@@ -436,6 +436,23 @@ def sum_spec(x: Float32[4, 200]) -> Float32[4,]:
 @triton.jit
 def sum_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
     # Finish me!
+    current_id = 0
+    out = None
+    while current_id < T:
+        row_offset = current_id + tl.arange(0, B1)
+        col_offset = tl.arange(0, B0)
+        range = row_offset + col_offset * T
+        mask_i = row_offset < T
+        mask_j = col_offset < T
+        x = tl.load(x_ptr + range, mask=mask_i & mask_j)
+        temp_sum = tl.sum(x, axis=1)
+        if current_id == 0:
+            out = temp_sum
+        else:
+            out = out + temp_sum
+
+    out_offset = tl.arange(0, B0)
+    tl.store(z_ptr + out_offset, out)
     return
 
 

@@ -272,9 +272,9 @@ def add_vec_spec(x: Float32[32,], y: Float32[32,]) -> Float32[32, 32]:
 def add_vec_kernel(x_ptr, y_ptr, z_ptr, N0, N1, B0: tl.constexpr, B1: tl.constexpr):
     # Finish me!
 
-    x_range = tl.arange(0, B0)[:,None]
-    y_range = tl.arange(0, B1)[None,:]
-    range = x_range + y_range
+    x_range = tl.arange(0, B0)[None,:]
+    y_range = tl.arange(0, B1)[:,None]
+    range = x_range + y_range * N0
     x = tl.load(x_ptr + x_range)
     y = tl.load(y_ptr + y_range)
     out = x + y

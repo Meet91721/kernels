@@ -318,11 +318,8 @@ def add_vec_block_kernel(
     y = tl.load(y_ptr + y_start_index + offset_y, mask=mask_y, other=0)
     out = x + y
 
-    mask_x = mask_x[None,:]
-    mask_y = mask_y[:,None]
-
     range = offset_x + x_start_index + (offset_y + y_start_index) * N0
-    tl.store(z_ptr + range, out, mask=mask_x&mask_y)
+    tl.store(z_ptr + range, out, mask=(mask_x&mask_y))
     # Finish me!
     return
 

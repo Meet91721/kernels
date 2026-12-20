@@ -217,7 +217,7 @@ def add_kernel(x_ptr, z_ptr, N0, B0: tl.constexpr):
     off_x = tl.arange(0, B0)
     mask = pid * off_x < N0
     x = tl.load(x_ptr + off_x * pid, mask=mask, other=0.)
-    tl.store(z_ptr + pid * off_x, mask=mask)
+    tl.store(z_ptr + pid * off_x, x, mask=mask)
     # Finish me!
     return
 

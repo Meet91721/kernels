@@ -275,8 +275,8 @@ def add_vec_kernel(x_ptr, y_ptr, z_ptr, N0, N1, B0: tl.constexpr, B1: tl.constex
     x_range = tl.arange(0, B0)[:,None]
     y_range = tl.arange(0, B1)[None,:]
     range = x_range + y_range
-    x = tl.load(x_ptr + x_range)[None,:]
-    y = tl.load(y_ptr + y_range)[:,None]
+    x = tl.load(x_ptr + x_range)
+    y = tl.load(y_ptr + y_range)
     out = x + y
     tl.store(z_ptr + range, out)
     return

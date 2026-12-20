@@ -357,7 +357,7 @@ def mul_relu_block_kernel(
     x = tl.load(x_ptr + offset_x, mask=mask_x)
     y = tl.load(y_ptr + offset_y, mask=mask_y)
 
-    out = x * y
+    out = tl.maximum(x * y, 0.0)
     range = offset_x+offset_y
     tl.store(z_ptr + range, out, mask=(mask_x&mask_y))
     # Finish me!

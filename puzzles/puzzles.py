@@ -490,12 +490,25 @@ def softmax_spec(x: Float32[4, 200]) -> Float32[4, 200]:
     x_exp = x.exp()
     return x_exp / x_exp.sum(1, keepdim=True)
 
+# find max
+# find the sum of exp of subtracted value
+# calculate exp and also perform the division
 
 @triton.jit
 def softmax_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
     """2 loops ver."""
-    block_id_i = tl.program_id(0)
+    block_id_i = tl.program_id(0) * B0
     log2_e = 1.44269504
+    max_value = tl.full((B0,), -float('inf'), dtype=tl.float32)
+    current_idx = 0
+    row_offset = block_id_i + tl.arange(0, B0)
+    while current_idx < T:
+        col_offset = current_idx + tl.aranange(0, B1)
+        rng = row_offset * T + col_offset
+        x = tl.load(x_ptr + rng, )
+        new_max = tl.max(x, axis=1)
+        max_value = tl.maximum(new_max, max_value)
+        current_idx += B1
     # Finish me!
     return
 

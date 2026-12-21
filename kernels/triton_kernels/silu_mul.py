@@ -32,7 +32,7 @@ def triton_silu(a_ptr, b_ptr, a_row_stride, b_row_stride, out_row_stride, out_pt
     sigmoid = 1.0 / (1.0 + tl.exp(-a))
     out = a * sigmoid * b
     rng_out = row_offset * out_row_stride + col_offset
-    tl.store(out_ptr + rng_out, out.to(out_ptr.dtype.element_ty, mask=mask_row & mask_col))
+    tl.store(out_ptr + rng_out, out.to(out_ptr.dtype.element_ty), mask=mask_row & mask_col)
 
 def triton_silu_func(a:torch.Tensor, b:torch.Tensor):
     assert a.shape == b.shape and a.dtype == b.dtype
@@ -50,17 +50,22 @@ if __name__ == "__main__":
     gpu_info = get_gpu_mem_specs()
     device = torch.device('cuda')
     dtypes = [torch.float16, torch.float32]
+    M = [1, 7, 33, 128, 512, 2048, 4096]
+    D = [1, 7, 127, 768, 1023, 1024, 1025, 2048, 2304, 4096, 5120]
     for dtype in dtypes:
-        correctness_shape = [(1,), (7,), (1023,), (1024,), (1025,), (33, 2049), (128, 5120), (33, 8193)]
-        for shape in correctness_shape:
-            a = torch.randn((shape), device=device, dtype=dtype)
-            b = torch.randn((shape), device=device, dtype=dtype)
-            output_triton = triton_silu_func(a, b)
-            output_torch = F.silu(a) * b
-            print((output_triton - output_torch).abs().max())
-    benchmark_shapes = [(4096, 2048), (4096, 5120), (4096, 8192), (2048, 14336)]
+        for m in M:
+            for d in D:
+                shape = (m,d)
+                a = torch.randn((shape), device=device, dtype=dtype)
+                b = torch.randn((shape), device=device, dtype=dtype)
+                output_triton = triton_silu_func(a, b)
+                output_torch = F.silu(a) * b
+                print((output_triton - output_torch).abs().max())
+    M = 4096
+    D = [2048, 2304, 4096, 5120, 8192]
     for dtype in dtypes:
-        for shape in benchmark_shapes:
+        for d in D:
+            shape = (M, d)
             a = torch.randn((shape), device=device, dtype=dtype)
             b = torch.randn((shape), device=device, dtype=dtype)
             total_bytes = a.numel() * 3 * a.element_size()

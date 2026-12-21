@@ -438,14 +438,14 @@ def sum_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
     row_id = tl.program_id(axis=0) * B0
     # Finish me!
     current_id = 0
-    out = None
+    out = tl.zeros((B0,), dtype=tl.float32)
     while current_id < T:
-        row_offset = current_id + tl.arange(0, B1)[None:,]
+        row_offset = current_id + tl.arange(0, B1)[None,:]
         col_offset = row_id + tl.arange(0, B0)[:,None]
         rng = row_offset + col_offset * T
         mask_i = row_offset < T
         mask_j = col_offset < N0
-        x = tl.load(x_ptr + rng, mask=mask_i & mask_j)
+        x = tl.load(x_ptr + rng, mask=mask_i & mask_j, other=0.)
         temp_sum = tl.sum(x, axis=1)
         if current_id == 0:
             out = temp_sum

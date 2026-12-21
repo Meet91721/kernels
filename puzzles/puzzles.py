@@ -527,7 +527,7 @@ def softmax_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
         col_offset = current_idx + tl.arange(0, B1)[None, :]
         rng = row_offset * T + col_offset
         mask = col_offset < T
-        x = tl.exp2(tl.load(x_ptr + rng, mask=mask, other=-float('INF'), mask=mask_row & mask_col, other=-float('INF')))
+        x = tl.exp2(tl.load(x_ptr + rng, other=-float('INF'), mask=mask_row & mask_col, other=-float('INF')))
         out = x / sums
         tl.store(z_ptr + rng, out, mask=mask)
         current_idx += B1

@@ -39,6 +39,10 @@ def triton_silu_func(a:torch.Tensor, b:torch.Tensor):
     if a.ndim == 1:
         a = a.unsqueeze(0)
         b = b.unsqueeze(0)
+    if a.stride(-1) != 1:
+        a = a.contiguous()
+    if b.stride(-1) != 1:
+        b = b.contiguous()
     out = torch.empty_like(a)
     n_rows, n_cols = a.shape
     n_elements = a.numel()
@@ -77,3 +81,23 @@ if __name__ == "__main__":
                 ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
                 print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")
             print("-" * 64)
+
+
+    print("==" * 64)
+    print("Checking with non contiguous cases")
+    for d in D:
+        shape = (M, d)
+        a = torch.randn((shape), device=device, dtype=dtype)
+        b = torch.randn((shape), device=device, dtype=dtype)
+        a = a[::2, :]
+        b = b[::2, :]
+        output_triton = triton_silu_func(a, b)
+        output_torch = F.silu(a) * b
+        print((output_triton - output_torch).abs().max())
+        a = torch.randn((shape), device=device, dtype=dtype)
+        b = torch.randn((shape), device=device, dtype=dtype)
+        a = a[:, ::2]
+        b = b[:, ::2]
+        output_triton = triton_silu_func(a, b)
+        output_torch = F.silu(a) * b
+        print((output_triton - output_torch).abs().max())

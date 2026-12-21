@@ -501,9 +501,9 @@ def softmax_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
     log2_e = 1.44269504
     max_value = tl.full((B0,), -float('inf'), dtype=tl.float32)
     current_idx = 0
-    row_offset = block_id_i + tl.arange(0, B0)
+    row_offset = block_id_i + tl.arange(0, B0)[:, None]
     while current_idx < T:
-        col_offset = current_idx + tl.arange(0, B1)
+        col_offset = current_idx + tl.arange(0, B1)[None, :]
         rng = row_offset * T + col_offset
         x = tl.load(x_ptr + rng, )
         new_max = tl.max(x, axis=1)

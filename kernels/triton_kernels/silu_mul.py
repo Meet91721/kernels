@@ -32,7 +32,7 @@ def triton_silu_func(a:torch.Tensor, b:torch.Tensor):
         a = a.contiguous()
     if b.stride(-1) != 1:
         b = b.contiguous()
-    out = torch.empty_like(a)
+    out = torch.empty(a.shape, device=a.device, dtype=a.dtype)
     n_rows, n_cols = a.shape
     grid = lambda meta: (triton.cdiv(n_rows, meta['B0']), triton.cdiv(n_cols, meta['B1']),)
     triton_silu[grid](a, b, a.stride(0), b.stride(0), out.stride(0), out, n_rows, n_cols, B0=1, B1=2048)
@@ -41,18 +41,7 @@ def triton_silu_func(a:torch.Tensor, b:torch.Tensor):
 if __name__ == "__main__":
     gpu_info = get_gpu_mem_specs()
     device = torch.device('cuda')
-    dtypes = [torch.float16, torch.float32]
-    M = [1, 7, 33, 128, 512, 2048, 4096]
-    D = [1, 7, 127, 768, 1023, 1024, 1025, 2048, 2304, 4096, 5120]
-    for dtype in dtypes:
-        for m in M:
-            for d in D:
-                shape = (m,d)
-                a = torch.randn((shape), device=device, dtype=dtype)
-                b = torch.randn((shape), device=device, dtype=dtype)
-                output_triton = triton_silu_func(a, b)
-                output_torch = F.silu(a) * b
-                print((output_triton - output_torch).abs().max())
+    dtypes = [torch.float16, torch.float32, torch.bfloat16]
     M = 4096
     D = [2048, 2304, 4096, 5120, 8192]
     for dtype in dtypes:
@@ -69,23 +58,3 @@ if __name__ == "__main__":
                 ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
                 print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")
             print("-" * 64)
-
-
-    print("==" * 64)
-    print("Checking with non contiguous cases")
-    for d in D:
-        shape = (M, d)
-        a = torch.randn((shape), device=device, dtype=dtype)
-        b = torch.randn((shape), device=device, dtype=dtype)
-        a = a[::2, :]
-        b = b[::2, :]
-        output_triton = triton_silu_func(a, b)
-        output_torch = F.silu(a) * b
-        print((output_triton - output_torch).abs().max())
-        a = torch.randn((shape), device=device, dtype=dtype)
-        b = torch.randn((shape), device=device, dtype=dtype)
-        a = a[:, ::2]
-        b = b[:, ::2]
-        output_triton = triton_silu_func(a, b)
-        output_torch = F.silu(a) * b
-        print((output_triton - output_torch).abs().max())

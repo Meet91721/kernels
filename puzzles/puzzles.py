@@ -524,6 +524,7 @@ def softmax_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
         x = tl.load(x_ptr + rng, mask=mask_row & mask_col, other=-float('INF')) - max_new
         out = x / max_value
         tl.store(z_ptr + rng, out, mask=mask_row & mask_col)
+        current_idx += B1
 
     # Finish me!
     return

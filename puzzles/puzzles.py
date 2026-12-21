@@ -490,13 +490,54 @@ def softmax_spec(x: Float32[4, 200]) -> Float32[4, 200]:
     x_exp = x.exp()
     return x_exp / x_exp.sum(1, keepdim=True)
 
+
+# find max and running sum in a single loop
+# find final output
+@triton.jit
+def softmax_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
+    """2 loops ver."""
+    block_id_i = tl.program_id(0)
+    log2_e = 1.44269504
+
+    max_value = tl.full((B0, ), -float('INF'), dtype=tl.float32)
+    sum = tl.zeros((B0, ), dtype=tl.float32)
+
+    row_offset = block_id_i * B0 + tl.arange(0, B0)[:, None]
+    mask_row = row_offset < N0
+
+    current_idx = 0
+    while current_idx < T:
+        col_offset = current_idx + tl.arange(0, B1)[None, :]
+        mask_col = col_offset < T
+        rng = row_offset * T + col_offset
+        x = tl.load(x_ptr + rng, mask=mask_row & mask_col, other=-float('INF'))
+        max_new = tl.maximum(tl.max(x, axis=1), max_value)
+        sum = sum * tl.exp(max_value - max_new) + tl.exp(tl.sum(x - max_new))
+        max_value = max_new
+        current_idx += B1
+
+    current_idx = 0
+    while current_idx < T:
+        col_offset = current_idx + tl.arange(0, B1)[None, :]
+        mask_col = col_offset < T
+        rng = row_offset * T + col_offset
+        x = tl.load(x_ptr + rng, mask=mask_row & mask_col, other=-float('INF')) - max_new
+        out = x / max_value
+        tl.store(z_ptr + rng, out, mask=mask_row & mask_col)
+
+    # Finish me!
+    return
+
+
 # find max
 # find the sum of exp of subtracted value
 # calculate exp and also perform the division
 
 @triton.jit
-def softmax_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
-    """2 loops ver."""
+def softmax_kernel_brute_force(
+    x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr
+):
+    """3 loops ver."""
     block_id_i = tl.program_id(0) * B0
     log2_e = 1.44269504
     max_value = tl.full((B0,), -float('inf'), dtype=tl.float32)
@@ -533,17 +574,6 @@ def softmax_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
         tl.store(z_ptr + rng, out, mask=mask_row & mask_col)
         current_idx += B1
 
-    # Finish me!
-    return
-
-
-@triton.jit
-def softmax_kernel_brute_force(
-    x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr
-):
-    """3 loops ver."""
-    block_id_i = tl.program_id(0)
-    log2_e = 1.44269504
     # Finish me!
     return
 

@@ -24,7 +24,8 @@ def triton_silu(a_ptr, b_ptr, a_row_stride, b_row_stride, out_row_stride, out_pt
 
 def triton_silu_func(a:torch.Tensor, b:torch.Tensor):
     assert a.shape == b.shape and a.dtype == b.dtype
-    if a.ndim == 1:
+    single_dim = (a.ndim == 1)
+    if single_dim:
         a = a.unsqueeze(0)
         b = b.unsqueeze(0)
     if a.stride(-1) != 1:
@@ -33,10 +34,9 @@ def triton_silu_func(a:torch.Tensor, b:torch.Tensor):
         b = b.contiguous()
     out = torch.empty_like(a)
     n_rows, n_cols = a.shape
-    n_elements = a.numel()
     grid = lambda meta: (triton.cdiv(n_rows, meta['B0']), triton.cdiv(n_cols, meta['B1']),)
     triton_silu[grid](a, b, a.stride(0), b.stride(0), out.stride(0), out, n_rows, n_cols, B0=1, B1=2048)
-    return out
+    return out.squeeze(0) if single_dim else out
 
 if __name__ == "__main__":
     gpu_info = get_gpu_mem_specs()

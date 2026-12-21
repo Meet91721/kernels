@@ -503,7 +503,7 @@ def softmax_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
     current_idx = 0
     row_offset = block_id_i + tl.arange(0, B0)
     while current_idx < T:
-        col_offset = current_idx + tl.aranange(0, B1)
+        col_offset = current_idx + tl.arange(0, B1)
         rng = row_offset * T + col_offset
         x = tl.load(x_ptr + rng, )
         new_max = tl.max(x, axis=1)

@@ -5,18 +5,6 @@ from kernels.helpers.bench import do_bench, get_gpu_mem_specs
 from kernels.pytorch_kernels.w01_refs import ref_silu_mul
 
 @triton.jit()
-def triton_silu_old(a_ptr, b_ptr, a_row_stride, b_row_stride, out_row_stride, out_ptr, n_elements, BLOCK_SIZE: tl.constexpr):
-    pid = tl.program_id(axis=0)
-    offset = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
-    mask = offset < n_elements
-    a = tl.load(a_ptr + offset, mask=mask).to(tl.float32)
-    b = tl.load(b_ptr + offset, mask=mask).to(tl.float32)
-    sigmoid = 1.0 / (1.0 + tl.exp(-a))
-    out = a * sigmoid * b
-    tl.store(out_ptr + offset, out.to(out_ptr.dtype.element_ty), mask=mask)
-
-
-@triton.jit()
 def triton_silu(a_ptr, b_ptr, a_row_stride, b_row_stride, out_row_stride, out_ptr, N0, N1, B0: tl.constexpr, B1: tl.constexpr):
     block_id_i = tl.program_id(axis=0) * B0
     block_id_j = tl.program_id(axis=1) * B1
@@ -47,7 +35,7 @@ def triton_silu_func(a:torch.Tensor, b:torch.Tensor):
     n_rows, n_cols = a.shape
     n_elements = a.numel()
     grid = lambda meta: (triton.cdiv(n_rows, meta['B0']), triton.cdiv(n_cols, meta['B1']),)
-    triton_silu[grid](a, b, a.stride(0), b.stride(0), out.stride(0), out, n_rows, n_cols, 32, 512)
+    triton_silu[grid](a, b, a.stride(0), b.stride(0), out.stride(0), out, n_rows, n_cols, B0=1, B1=2048)
     return out
 
 if __name__ == "__main__":

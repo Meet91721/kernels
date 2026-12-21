@@ -443,16 +443,18 @@ def sum_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
         col_offset = tl.arange(0, B0)
         range = row_offset + col_offset * T
         mask_i = row_offset < T
-        mask_j = col_offset < T
+        mask_j = col_offset < N0
         x = tl.load(x_ptr + range, mask=mask_i & mask_j)
         temp_sum = tl.sum(x, axis=1)
         if current_id == 0:
             out = temp_sum
         else:
             out = out + temp_sum
+        current_id = current_id + B1
 
     out_offset = tl.arange(0, B0)
-    tl.store(z_ptr + out_offset, out)
+    mask = out_offset < N0
+    tl.store(z_ptr + out_offset, out, mask=mask)
     return
 
 

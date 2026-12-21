@@ -453,7 +453,7 @@ def sum_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
             out = out + temp_sum
         current_id = current_id + B1
 
-    out_offset = tl.arange(0, B0)
+    out_offset = row_id + tl.arange(0, B0)
     mask = out_offset < N0
     tl.store(z_ptr + out_offset, out, mask=mask)
     return

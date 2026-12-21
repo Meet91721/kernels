@@ -519,7 +519,7 @@ def softmax_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
         col_offset = current_idx + tl.arange(0, B1)[None, :]
         mask_col = col_offset < T
         rng = row_offset * T + col_offset
-        x = tl.load(x_ptr + rng, mask=mask_row & mask_col, other=0.) - max_value
+        x = tl.load(x_ptr + rng, mask=mask_row & mask_col, other=-float('INF')) - max_value
         sums = sums + tl.sum(tl.exp2(x), axis=1)
         current_idx += B1
 
@@ -527,10 +527,10 @@ def softmax_kernel(x_ptr, z_ptr, N0, N1, T, B0: tl.constexpr, B1: tl.constexpr):
     while current_idx < T:
         col_offset = current_idx + tl.arange(0, B1)[None, :]
         rng = row_offset * T + col_offset
-        mask = col_offset < T
+        mask_col = col_offset < T
         x = tl.exp2(tl.load(x_ptr + rng, other=-float('INF'), mask=mask_row & mask_col) - max_value)
         out = x / sums
-        tl.store(z_ptr + rng, out, mask=mask)
+        tl.store(z_ptr + rng, out, mask=mask_row & mask_col)
         current_idx += B1
 
     # Finish me!

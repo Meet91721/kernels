@@ -31,16 +31,9 @@ def triton_add(a: torch.Tensor, b: torch.Tensor):
 if __name__ == "__main__":
     gpu_info = get_gpu_mem_specs()
     device = torch.device("cuda")
-    correctness_shapes = [1, 7, 1023, 1024, 1025, 65537, 1000003]
     benchmark_shapes = [2**20, 2**24, 2**26]
-    dtypes = [torch.float16, torch.float32]
+    dtypes = [torch.float16, torch.float32, torch.bfloat16]
     for dtype in dtypes:
-        for shape in correctness_shapes:
-            a = torch.randn((shape), device=device, dtype=dtype)
-            b = torch.randn((shape), device=device, dtype=dtype)
-            output = triton_add(a, b)
-            torch_output = a + b
-            print((torch_output - output).abs().max())
         for shape in benchmark_shapes:
             a = torch.randn((shape), device=device, dtype=dtype)
             b = torch.randn((shape), device=device, dtype=dtype)

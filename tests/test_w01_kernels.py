@@ -1,7 +1,8 @@
 import pytest
 import torch
-from kernels.pytorch_kernels.w01_refs import ref_silu_mul
+from kernels.pytorch_kernels.w01_refs import ref_silu_mul, ref_row_softmax
 from kernels.triton_kernels.silu_mul import triton_silu_func
+from kernels.triton_kernels.softmax import triton_softmax_func
 
 
 TOLS = {
@@ -48,3 +49,38 @@ def test_silu_mul_non_contiguous(shape, dtype):
     a3 = torch.randn(shape[0], shape[1] * 2, device="cuda", dtype=dtype)[:, ::2]
     b3 = torch.randn(shape[0], shape[1] * 2, device="cuda", dtype=dtype)[:, ::2]
     torch.testing.assert_close(triton_silu_func(a3, b3), ref_silu_mul(a3, b3), atol=atol, rtol=rtol)
+
+@pytest.mark.parametrize("dtype", DTYPES)
+@pytest.mark.parametrize(
+    "shape",
+    [(1, 1), (1, 7), (7, 127), (16, 1023), (32, 1024), (33, 1025), (128, 2304), (64, 5120)]
+)
+def test_softmax_contiguous(shape, dtype):
+    a = torch.randn(shape, device="cuda", dtype=dtype)
+
+    out = triton_softmax_func(a)
+    ref = ref_row_softmax(a)
+
+    assert out.dtype == a.dtype
+    atol, rtol = TOLS[dtype]
+    torch.testing.assert_close(out, ref, atol=atol, rtol=rtol)
+
+@pytest.mark.parametrize("dtype", DTYPES)
+@pytest.mark.parametrize("shape", [(33, 2048), (128, 2304)])
+def test_softmax_non_contiguous(shape, dtype):
+    atol, rtol = TOLS[dtype]
+
+    # Case 1: Column slice -> stride(-1) == 1, stride(0) == 2 * D
+    a = torch.randn(shape[0], shape[1] * 2, device="cuda", dtype=dtype)[:, : shape[1]]
+    assert not a.is_contiguous() and a.stride(-1) == 1
+    torch.testing.assert_close(triton_softmax_func(a), ref_row_softmax(a), atol=atol, rtol=rtol)
+
+    # Case 2: Row-strided slice -> stride(-1) == 1, stride(0) == 2 * D
+    a2 = torch.randn(shape[0] * 2, shape[1], device="cuda", dtype=dtype)[::2, :]
+    assert not a2.is_contiguous() and a2.stride(-1) == 1
+    torch.testing.assert_close(triton_softmax_func(a2), ref_row_softmax(a2), atol=atol, rtol=rtol)
+
+    # Case 3: Col-strided slice -> stride(-1) == 2 (hits .contiguous() fallback)
+    a3 = torch.randn(shape[0], shape[1] * 2, device="cuda", dtype=dtype)[:, ::2]
+    assert not a3.is_contiguous() and a3.stride(-1) == 2
+    torch.testing.assert_close(triton_softmax_func(a3), ref_row_softmax(a3), atol=atol, rtol=rtol)

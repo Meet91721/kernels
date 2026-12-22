@@ -24,7 +24,6 @@ def triton_softmax_func(a: torch.Tensor, num_warps=4):
     grid = lambda meta: (n_rows, )
     triton_output = torch.empty(a.shape, dtype=a.dtype, device=a.device)
     triton_softmax[grid](a, triton_output, a.stride(0), triton_output.stride(0), n_cols, triton.next_power_of_2(n_cols), num_warps=num_warps)
-    # triton_softmax_online[grid](a, triton_output, n_cols)
     return triton_output
 
 if __name__ == "__main__":

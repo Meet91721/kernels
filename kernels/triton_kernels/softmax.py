@@ -33,6 +33,8 @@ if __name__ == "__main__":
     D = [2048, 2304, 4096, 5120, 8192]
     num_warps = [2, 4, 8]
     for dtype in DTYPES:
+        print("--" * 64)
+        print(dtype)
         for num_warp in num_warps:
             print("-" * 64)
             print("NUM WARPS: ", num_warp)

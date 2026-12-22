@@ -27,7 +27,7 @@ def triton_rmsnorm_func(a:torch.Tensor, w:torch.Tensor, n_rows, n_cols, num_warp
 if __name__ == "__main__":
     gpu_info = get_gpu_mem_specs()
     device = torch.device('cuda')
-    dtypes = [torch.float16, torch.float32]
+    dtypes = [torch.float16, torch.float32, torch.bfloat16]
     num_warps = [4]
     for num_warp in num_warps:
         for dtype in dtypes:
@@ -40,8 +40,6 @@ if __name__ == "__main__":
                 output_torch = F.rms_norm(a, normalized_shape=(shape[1],), weight=w, eps=1e-6)
                 print((output_triton - output_torch).abs().max())
     D = [2048, 2304, 4096]
-    M = [1, 16, 512, 2048, 8192]
-    D = [2304, 4096]
     M = [1, 16, 512, 2048, 8192]
     num_warps = [2, 4, 8, 16]
     for num_warp in num_warps:

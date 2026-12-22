@@ -24,7 +24,8 @@ def triton_add(a: torch.Tensor, b: torch.Tensor):
     n_elements = a.numel()
     out = torch.empty_like(a)
     grid = lambda meta: (triton.cdiv(n_elements, meta['BLOCK_SIZE']), )
-    triton_vec_add[grid](a, b, out, n_elements, BLOCK_SIZE=2048)
+    # triton_vec_add[grid](a, b, out, n_elements, BLOCK_SIZE=2048) for some reason this is slow. will investigate later
+    triton_vec_add[grid](a, b, out, n_elements, BLOCK_SIZE=256)
     return out
 
 

@@ -12,7 +12,8 @@ def triton_softmax(a_ptr, out_ptr, in_row_stride, out_row_stride, n_cols, BLOCK_
     a = tl.load(a_ptr + row_start + offset, mask=mask, other=-float('inf')).to(tl.float32)
     max_element = tl.max(a)
     a = a - max_element
-    exps = tl.exp(a)
+    log2_e = 1.44269504
+    exps = tl.exp2(a * log2_e)
     exps_sum = tl.sum(exps)
     output = exps / exps_sum
     output_row_start = pid * out_row_stride
@@ -30,7 +31,6 @@ if __name__ == "__main__":
     DTYPES = [torch.float32, torch.float16, torch.bfloat16]
     M = 4096
     D = [2048, 2304, 4096, 5120, 8192]
-    benchmark_shapes = [(4096, 2048), (4096, 4096), (4096, 8192), (2048, 5120)]
     num_warps = [2, 4, 8]
     for dtype in DTYPES:
         for num_warp in num_warps:

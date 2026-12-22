@@ -89,7 +89,7 @@ def test_softmax_non_contiguous(shape, dtype):
 @pytest.mark.parametrize("dtype", DTYPES)
 @pytest.mark.parametrize(
     "shape",
-    [{1, 7, 1023, 1024, 1025, 65537, 1000003}]
+    [(1, ), (7, ), (1023, ), (1024, ), (1025, ), (65537, ), (1000003, )]
 )
 def test_vector_add(shape, dtype):
     a = torch.randn(shape, device="cuda", dtype=dtype)

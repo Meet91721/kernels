@@ -4,9 +4,6 @@ import triton.language as tl
 from kernels.helpers.bench import do_bench, get_gpu_mem_specs
 from kernels.pytorch_kernels.w01_refs import ref_vector_add
 
-def torch_vec_add(a, b):
-    return a + b
-
 @triton.jit()
 def triton_vec_add(a_ptr, b_ptr, output_ptr, n_elements, BLOCK_SIZE: tl.constexpr):
     pid = tl.program_id(axis=0)
@@ -35,6 +32,8 @@ if __name__ == "__main__":
     benchmark_shapes = [2**20, 2**24, 2**26]
     dtypes = [torch.float16, torch.float32, torch.bfloat16]
     for dtype in dtypes:
+        print("--" * 64)
+        print(dtype)
         for shape in benchmark_shapes:
             a = torch.randn((shape), device=device, dtype=dtype)
             b = torch.randn((shape), device=device, dtype=dtype)

@@ -130,7 +130,7 @@ def test_rms_non_contiguous(shape, dtype):
     # Case 1: Column slice -> stride(-1) == 1, stride(0) == 2 * D
     a = torch.randn(shape[0], shape[1] * 2, device="cuda", dtype=dtype)[:, : shape[1]]
     w = torch.randn((shape[1]), device="cuda", dtype=dtype)
-    assert not a.is_contiguous() and a.stride(-1) == 1
+    assert (shape[0] != 1 and not a.is_contiguous()) and a.stride(-1) == 1
     torch.testing.assert_close(triton_rmsnorm_func(a, w), ref_rmsnorm(a, w), atol=atol, rtol=rtol)
 
     # Case 2: Row-strided slice -> stride(-1) == 1, stride(0) == 2 * D

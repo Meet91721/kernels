@@ -19,6 +19,8 @@ def triton_rmsnorm(a_ptr, out_ptr, w_ptr, n_cols, in_row_stride, out_row_stride,
 
 def triton_rmsnorm_func(a:torch.Tensor, w:torch.Tensor, num_warps=4):
     assert a.shape[-1] == w.shape[-1]
+    if a.stride(-1) != 1:
+        a = a.contiguous()
     n_rows, n_cols = a.shape
     grid = lambda meta: (n_rows, )
     out = torch.empty_like(a)

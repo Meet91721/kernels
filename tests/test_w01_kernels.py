@@ -118,3 +118,29 @@ def test_rms_norm(shape, dtype):
     assert out.shape == a.shape and out.dtype == a.dtype
     atol, rtol = TOLS[dtype]
     torch.testing.assert_close(out, ref, atol=atol, rtol=rtol)
+
+@pytest.mark.parametrize("dtype", DTYPES)
+@pytest.mark.parametrize(
+    "shape",
+    [(1,64), (7,127), (33,768), (33,1025), (128,2304), (512,2048), (64,5120)]
+)
+def test_rms_non_contiguous(shape, dtype):
+    atol, rtol = TOLS[dtype]
+
+    # Case 1: Column slice -> stride(-1) == 1, stride(0) == 2 * D
+    a = torch.randn(shape[0], shape[1] * 2, device="cuda", dtype=dtype)[:, : shape[1]]
+    w = torch.randn((shape[1]), device="cuda", dtype=dtype)
+    assert not a.is_contiguous() and a.stride(-1) == 1
+    torch.testing.assert_close(triton_rmsnorm_func(a, w), ref_rmsnorm(a, w), atol=atol, rtol=rtol)
+
+    # Case 2: Row-strided slice -> stride(-1) == 1, stride(0) == 2 * D
+    a2 = torch.randn(shape[0] * 2, shape[1], device="cuda", dtype=dtype)[::2, :]
+    w = torch.randn((shape[1]), device="cuda", dtype=dtype)
+    assert not a2.is_contiguous() and a2.stride(-1) == 1
+    torch.testing.assert_close(triton_rmsnorm_func(a, w), ref_rmsnorm(a, w), atol=atol, rtol=rtol)
+
+    # Case 3: Col-strided slice -> stride(-1) == 2 (hits .contiguous() fallback)
+    a3 = torch.randn(shape[0], shape[1] * 2, device="cuda", dtype=dtype)[:, ::2]
+    w = torch.randn((shape[1]), device="cuda", dtype=dtype)
+    assert not a3.is_contiguous() and a3.stride(-1) == 2
+    torch.testing.assert_close(triton_rmsnorm_func(a3, w), ref_rmsnorm(a3, w), atol=atol, rtol=rtol)

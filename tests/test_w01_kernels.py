@@ -1,8 +1,9 @@
 import pytest
 import torch
-from kernels.pytorch_kernels.w01_refs import ref_silu_mul, ref_row_softmax
+from kernels.pytorch_kernels.w01_refs import ref_silu_mul, ref_row_softmax, ref_vector_add
 from kernels.triton_kernels.silu_mul import triton_silu_func
 from kernels.triton_kernels.softmax import triton_softmax_func
+from kernels.triton_kernels.vector_add import triton_add
 
 
 TOLS = {
@@ -84,3 +85,19 @@ def test_softmax_non_contiguous(shape, dtype):
     a3 = torch.randn(shape[0], shape[1] * 2, device="cuda", dtype=dtype)[:, ::2]
     assert not a3.is_contiguous() and a3.stride(-1) == 2
     torch.testing.assert_close(triton_softmax_func(a3), ref_row_softmax(a3), atol=atol, rtol=rtol)
+
+@pytest.mark.parametrize("dtype", DTYPES)
+@pytest.mark.parametrize(
+    "shape",
+    [{1, 7, 1023, 1024, 1025, 65537, 1000003}]
+)
+def test_vector_add(shape, dtype):
+    a = torch.randn(shape, device="cuda", dtype=dtype)
+    b = torch.randn(shape, device="cuda", dtype=dtype)
+
+    out = triton_add(a, b)
+    ref = ref_vector_add(a, b)
+
+    assert out.shape == a.shape and out.dtype == a.dtype
+    atol, rtol = TOLS[dtype]
+    torch.testing.assert_close(out, ref, atol=atol, rtol=rtol)

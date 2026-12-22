@@ -122,7 +122,7 @@ def test_rms_norm(shape, dtype):
 @pytest.mark.parametrize("dtype", DTYPES)
 @pytest.mark.parametrize(
     "shape",
-    [(1,64), (7,127), (33,768), (33,1025), (128,2304), (512,2048), (64,5120)]
+    [(2,64), (7,127), (33,768), (33,1025), (128,2304), (512,2048), (64,5120)]
 )
 def test_rms_non_contiguous(shape, dtype):
     atol, rtol = TOLS[dtype]
@@ -130,7 +130,7 @@ def test_rms_non_contiguous(shape, dtype):
     # Case 1: Column slice -> stride(-1) == 1, stride(0) == 2 * D
     a = torch.randn(shape[0], shape[1] * 2, device="cuda", dtype=dtype)[:, : shape[1]]
     w = torch.randn((shape[1]), device="cuda", dtype=dtype)
-    assert (shape[0] != 1 and not a.is_contiguous()) and a.stride(-1) == 1
+    assert not a.is_contiguous() and a.stride(-1) == 1
     torch.testing.assert_close(triton_rmsnorm_func(a, w), ref_rmsnorm(a, w), atol=atol, rtol=rtol)
 
     # Case 2: Row-strided slice -> stride(-1) == 1, stride(0) == 2 * D

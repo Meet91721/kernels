@@ -43,8 +43,8 @@ def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
 
 if __name__ == "__main__":
     M, K, N = 1024, 4096, 1024
-    a = torch.randn((M, K), device="cuda", dtype=torch.float23)
-    b = torch.randn((K, N), device="cuda", dtype=torch.float23)
+    a = torch.randn((M, K), device="cuda", dtype=torch.float32)
+    b = torch.randn((K, N), device="cuda", dtype=torch.float32)
     triton_out = triton_matmul_func(a, b)
     torch_out = a@b
     print((triton_out - torch_out).abs().max())

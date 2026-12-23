@@ -6,7 +6,7 @@ from kernels.pytorch_kernels.w03_refs import ref_matmul
 
 # MxN = MxK @ KxN
 @triton.jit
-def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.constexpr):
+def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.constexpr, const_K: tl.constexpr):
     # i -> x, j -> y direction
     pid_a = tl.program_id(axis=0)
     pid_b = tl.program_id(axis=1)
@@ -16,7 +16,7 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.const
     offset_b = pid_b * B1 + tl.arange(0, B1)[None, :]
     mask_b = offset_b < N
 
-    inner_arange = tl.arange(0, triton.next_power_of_2(K))
+    inner_arange = tl.arange(0, const_K)
     inner_mask = inner_arange < K
 
     inner_arange_a = inner_arange[None, :]
@@ -42,11 +42,12 @@ def triton_matmul_func(a, b):
     M, K = a.shape
     K, N = b.shape
     out = torch.empty((M, N))
-    triton_matmul[grid](a, b, out, M, K, N, 2, 2)
+    triton_matmul[grid](a, b, out, M, K, N, 2, 2, triton.next_power_of_2(K))
 
 
 if __name__ == "__main__":
     a = torch.randn((2, 2), )
     b = torch.randn((2, 2), )
+    triton_matmul_func(a, b)
 
     ...

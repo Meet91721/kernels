@@ -16,8 +16,8 @@ DTYPES = [torch.float32, torch.float16, torch.bfloat16]
     "shape",
     [(1, 128, 128), (7, 65, 129), (33, 255, 513), (128, 2048, 2048), (512, 2048, 6144), (1024, 4096, 1024)]
 )
-def test_silu_mul_contiguous(shape, dtype):
-    a = torch.randn((shape[0], shape[1]), device="cuda", dtype=dtype)
+def test_matmul_contiguous(shape, dtype):
+    a = torch.randn(size=(shape[0], shape[1]), device="cuda", dtype=dtype)
     b = torch.randn((shape[1], shape[2]), device="cuda", dtype=dtype)
 
     out = triton_matmul_func(a, b)

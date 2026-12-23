@@ -16,24 +16,27 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.const
     offset_b = pid_b * B1 + tl.arange(0, B1)[None, :]
     mask_b = offset_b < N
 
-    inner_arange = tl.arange(0, const_K)
-    inner_mask = inner_arange < K
+    for i in range(0, K):
+        inner_arange = tl.arange(0, const_K)
+        inner_mask = inner_arange < K
 
-    inner_arange_a = inner_arange[None, :]
-    inner_mask_a = inner_mask[None, :]
-    inner_arange_b = inner_arange[:, None]
-    inner_mask_b = inner_mask[:, None]
+        inner_arange_a = inner_arange[None, :]
+        inner_mask_a = inner_mask[None, :]
+        inner_arange_b = inner_arange[:, None]
+        inner_mask_b = inner_mask[:, None]
 
-    range_a = offset_a * K + inner_arange_a
-    range_b = offset_b * K + inner_arange_b
+        range_a = offset_a * K + inner_arange_a
+        range_b = offset_b * K + inner_arange_b
 
-    a = tl.load(a_ptr + range_a, mask=mask_a&inner_mask_a, other=0.)
-    b = tl.load(b_ptr + range_b, mask=mask_b&inner_mask_b, other=0.)
-    print(a[0])
+        range_a = offset_a * K + i
+        range_b = offset_b + i * K
 
-    out = a * b
+        a = tl.load(a_ptr + range_a, mask=mask_a&inner_mask_a, other=0.)
+        b = tl.load(b_ptr + range_b, mask=mask_b&inner_mask_b, other=0.)
+        print(a)
+        print(b)
 
-    print(out)
+        break
 
 
 def triton_matmul_func(a, b):

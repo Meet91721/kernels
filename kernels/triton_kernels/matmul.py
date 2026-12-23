@@ -46,7 +46,7 @@ def triton_matmul_func(a, b):
 
 
 if __name__ == "__main__":
-    a = torch.randn((2, 2), device="cuda")
-    b = torch.randn((2, 2), device="cuda")
+    a = torch.randn((2, 2), )
+    b = torch.randn((2, 2), )
 
     ...

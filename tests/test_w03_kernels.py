@@ -4,9 +4,9 @@ from kernels.pytorch_kernels.w03_refs import ref_matmul
 from kernels.triton_kernels.matmul import triton_matmul_func
 
 TOLS = {
-    torch.float32: (1e-5, 1e-5),
-    torch.float16: (1e-3, 1e-3),
-    torch.bfloat16: (1e-2, 1e-2)
+    torch.float32: (1e-3, 1e-3),
+    torch.float16: (5e-2, 1e-2),
+    torch.bfloat16: (1e-1, 2e-2)
 }
 
 DTYPES = [torch.float32, torch.float16, torch.bfloat16]

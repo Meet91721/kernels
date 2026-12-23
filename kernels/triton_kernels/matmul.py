@@ -6,7 +6,41 @@ from kernels.pytorch_kernels.w03_refs import ref_matmul
 
 # MxN = MxK @ KxN
 @triton.jit
-def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.constexpr):
+def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):
+    pid_M = tl.program_id(axis=0)
+    pid_N = tl.program_id(axis=1)
+
+    offset_M = pid_M * BM + tl.arange(0, BM)[:, None]
+    offset_N = pid_N * BN + tl.arange(0, BN)[None, :]
+
+    mask_M = offset_M < M
+    mask_N = offset_N < N
+
+    k_arange = tl.arange(0, BK)
+
+    out = tl.zeros((M,N), dtype=tl.float32)
+
+    for k in range(0, K, BK):
+        k_arange_new = k_arange + k
+        mask_K = k_arange_new < K
+
+        range_a = offset_M * K + k_arange_new[None, :]
+        range_b = offset_N + k_arange_new[:, None] * N
+
+        a = tl.load(a_ptr + range_a, mask=mask_M & mask_K[None, :], other=0.)
+        b = tl.load(b_ptr + range_b, mask=mask_K[:, None] & mask_N, other=0.)
+
+        out = tl.dot(a, b, acc=out)
+
+    print(out)
+    out_range = offset_M * N + offset_N
+    tl.store(out_ptr + out_range, mask=mask_M & mask_N)
+
+
+
+# MxN = MxK @ KxN
+@triton.jit
+def triton_matmul_old(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.constexpr):
     # i -> x, j -> y direction
     pid_a = tl.program_id(axis=0)
     pid_b = tl.program_id(axis=1)
@@ -28,7 +62,7 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.const
         out = out + a * b
 
     range_out = offset_a * N + offset_b
-    tl.store(out_ptr + range_out, out.to(a_ptr.dtype.element_ty), mask=mask_a&mask_b)
+    tl.store(out_ptr + range_out, out.to(out_ptr.dtype.element_ty), mask=mask_a&mask_b)
 
 
 def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):

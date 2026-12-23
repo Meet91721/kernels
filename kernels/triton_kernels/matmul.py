@@ -20,7 +20,7 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.const
 
     for i in range(0, K):
         range_a = offset_a * K + i
-        range_b = offset_b + i * K
+        range_b = offset_b + i * N
 
         a = tl.load(a_ptr + range_a, mask=mask_a, other=0.)
         b = tl.load(b_ptr + range_b, mask=mask_b, other=0.)

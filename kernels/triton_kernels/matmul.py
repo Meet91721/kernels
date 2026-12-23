@@ -28,7 +28,7 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.const
         out = out + a * b
 
     range_out = offset_a * N + offset_b
-    tl.store(out_ptr + range_out, out, mask=mask_a&mask_b)
+    tl.store(out_ptr + range_out, out.to(a_ptr.dtype.element_ty), mask=mask_a&mask_b)
 
 
 def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):

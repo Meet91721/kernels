@@ -29,11 +29,10 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.const
 
     a = tl.load(a_ptr + range_a, mask=mask_a&inner_mask_a, other=0.)
     b = tl.load(b_ptr + range_b, mask=mask_b&inner_mask_b, other=0.)
+    print(a[0])
 
-    out = tl.zeros((B0, B1))
+    out = a * b
 
-    for i in range(0, K):
-        out = out + a[:, i] * b[i, :]
     print(out)
 
 

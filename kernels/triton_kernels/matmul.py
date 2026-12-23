@@ -38,13 +38,14 @@ def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
     grid = lambda meta: (triton.cdiv(M, BLOCK_SIZE), triton.cdiv(N, BLOCK_SIZE),)
     out = torch.empty((M, N), device=a.device)
     triton_matmul[grid](a, b, out, M, K, N, BLOCK_SIZE, BLOCK_SIZE)
-    print(out)
-    print(a@b)
+    return out
 
 
 if __name__ == "__main__":
-    a = torch.randn((2, 2), )
-    b = torch.randn((2, 2), )
-    triton_matmul_func(a, b)
-
-    ...
+    M, K, N = 1024, 4096, 1024
+    a = torch.randn((M, K), device="cuda", dtype=torch.float23)
+    b = torch.randn((K, N), device="cuda", dtype=torch.float23)
+    triton_out = triton_matmul_func(a, b)
+    torch_out = a@b
+    print((triton_out - torch_out).abs().max())
+    

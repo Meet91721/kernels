@@ -35,7 +35,7 @@ def triton_matmul_func(a, b):
     M, K = a.shape
     K, N = b.shape
     BLOCK_SIZE = 128
-    grid = lambda meta: (tl.cdiv(M, BLOCK_SIZE), (N, BLOCK_SIZE),)
+    grid = lambda meta: (tl.cdiv(M, BLOCK_SIZE), tl.cdiv(N, BLOCK_SIZE),)
     out = torch.empty((M, N))
     triton_matmul[grid](a, b, out, M, K, N, BLOCK_SIZE, BLOCK_SIZE)
     print(out)

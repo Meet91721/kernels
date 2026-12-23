@@ -36,7 +36,7 @@ def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
     K, N = b.shape
     BLOCK_SIZE = 128
     grid = lambda meta: (triton.cdiv(M, BLOCK_SIZE), triton.cdiv(N, BLOCK_SIZE),)
-    out = torch.empty((M, N), device=a.device)
+    out = torch.empty((M, N), device=a.device, dtype=a.dtype)
     triton_matmul[grid](a, b, out, M, K, N, BLOCK_SIZE, BLOCK_SIZE)
     return out
 

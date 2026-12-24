@@ -80,7 +80,7 @@ def test_matmul_non_contiguous(shape, dtype):
     "shape",
     [(1, 64, 128), (7, 127, 255), (33, 513, 1025), (128, 2048, 6144), (512, 2048, 8192)]
 )
-def test_matmul_contiguous(shape, dtype):
+def test_swiglu_contiguous(shape, dtype):
     M, D, D_FF = shape
     # M, K, N
     X = torch.randn((M,D), device="cuda")

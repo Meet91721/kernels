@@ -6,7 +6,8 @@ from kernels.pytorch_kernels.w03_refs import ref_matmul
 
 # MxN = MxK @ KxN
 @triton.jit
-def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):
+def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr,
+                  stride_am, stride_ak, stride_bk, stride_bn, stride_om, stride_on):
     pid_M = tl.program_id(axis=0)
     pid_N = tl.program_id(axis=1)
 
@@ -24,26 +25,27 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.const
         k_arange_new = k_arange + k
         mask_K = k_arange_new < K
 
-        range_a = offset_M * K + k_arange_new[None, :]
-        range_b = offset_N + k_arange_new[:, None] * N
+        range_a = offset_M * stride_am + k_arange_new[None, :] * stride_ak
+        range_b = offset_N * stride_bn + k_arange_new[:, None] * stride_bk
 
         a = tl.load(a_ptr + range_a, mask=mask_M & mask_K[None, :], other=0.)
         b = tl.load(b_ptr + range_b, mask=mask_K[:, None] & mask_N, other=0.)
 
         out = tl.dot(a, b, acc=out)
 
-    out_range = offset_M * N + offset_N
+    out_range = offset_M * stride_om + offset_N * stride_on
     tl.store(out_ptr + out_range, out, mask=mask_M & mask_N)
 
 
 def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
     M, K = a.shape
     K, N = b.shape
-    print(M, K, N)
     BM, BK, BN = 64, 64, 32
     grid = lambda meta: (triton.cdiv(M, BM), triton.cdiv(N, BN),)
     out = torch.empty((M, N), device=a.device, dtype=a.dtype)
-    triton_matmul[grid](a, b, out, M, K, N, BM, BK, BN)
+    triton_matmul[grid](a, b, out, M, K, N, BM, BN, BK,
+                        a.stride(1), a.stride(0), b.stride(1), b.stride(0),
+                        out.stride(1), out.stride(0))
     return out
 
 

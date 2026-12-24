@@ -40,10 +40,10 @@ def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
     M, K = a.shape
     K, N = b.shape
     print(M, K, N)
-    BLOCK_SIZE = 128
-    grid = lambda meta: (triton.cdiv(M, BLOCK_SIZE), triton.cdiv(N, BLOCK_SIZE),)
+    BM, BK, BN = 64, 64, 32
+    grid = lambda meta: (triton.cdiv(M, BM), triton.cdiv(N, BN),)
     out = torch.empty((M, N), device=a.device, dtype=a.dtype)
-    triton_matmul[grid](a, b, out, M, K, N, 64, 64, 32)
+    triton_matmul[grid](a, b, out, M, K, N, BM, BK, BN)
     return out
 
 

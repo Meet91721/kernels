@@ -18,7 +18,7 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.const
 
     k_arange = tl.arange(0, BK)
 
-    out = tl.zeros((M,N), dtype=tl.float32)
+    out = tl.zeros((BM, BN), dtype=tl.float32)
 
     for k in range(0, K, BK):
         k_arange_new = k_arange + k
@@ -32,9 +32,8 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.const
 
         out = tl.dot(a, b, acc=out)
 
-    print(out)
     out_range = offset_M * N + offset_N
-    tl.store(out_ptr + out_range, mask=mask_M & mask_N)
+    tl.store(out_ptr + out_range, out, mask=mask_M & mask_N)
 
 
 
@@ -68,6 +67,7 @@ def triton_matmul_old(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.c
 def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
     M, K = a.shape
     K, N = b.shape
+    print(M, K, N)
     BLOCK_SIZE = 128
     grid = lambda meta: (triton.cdiv(M, BLOCK_SIZE), triton.cdiv(N, BLOCK_SIZE),)
     out = torch.empty((M, N), device=a.device, dtype=a.dtype)
@@ -82,4 +82,3 @@ if __name__ == "__main__":
     triton_out = triton_matmul_func(a, b)
     torch_out = a@b
     print((triton_out - torch_out).abs().max())
-    

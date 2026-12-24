@@ -1,6 +1,6 @@
 import torch, triton
 import triton.language as tl
-import torch.functional as F
+import torch.nn.functional as F
 
 
 # MxN -> MxK @ KxN
@@ -18,8 +18,8 @@ def triton_swiglu(X_ptr, Wgate_ptr, Wup_ptr, out_ptr, M, K, N, BM: tl.constexpr,
     mask_M = offset_M < M
     mask_N = offset_N < N
 
-    o_gate = tl.zeros(M, N)
-    o_up = tl.zeros(M, N)
+    o_gate = tl.zeros((BM, BN), dtype=tl.float32)
+    o_up = tl.zeros((BM, BN), dtype=tl.float32)
 
     for k in range(0, K, BK):
         offset_k = k + tl.arange(0, BK)
@@ -33,12 +33,12 @@ def triton_swiglu(X_ptr, Wgate_ptr, Wup_ptr, out_ptr, M, K, N, BM: tl.constexpr,
         wup = tl.load(Wup_ptr+ range_w, mask = mask_k[:, None] & mask_N, other=0.)
 
         o_gate = tl.dot(x, wgt, acc=o_gate)
-        up_proj = tl.dot(x, wup, acc=o_up)
+        o_up = tl.dot(x, wup, acc=o_up)
 
     
     exps = tl.exp(-o_gate)
     silu_gate = o_gate / (1 + exps)
-    out = silu_gate * up_proj
+    out = silu_gate * o_up
 
     range_out = offset_M * N + offset_N
     tl.store(out_ptr + range_out, out.to(out_ptr.dtype.element_ty), mask=mask_M & mask_N)
@@ -46,21 +46,21 @@ def triton_swiglu(X_ptr, Wgate_ptr, Wup_ptr, out_ptr, M, K, N, BM: tl.constexpr,
 
 
 
-def triton_swiglu_func(X, Wgate, Wup):
+def triton_swiglu_func(X:torch.Tensor, Wgate:torch.Tensor, Wup:torch.Tensor):
     M, K = X.shape
     K, N = Wgate.shape
-    BM, BK, BN = 2, 2, 2
+    BM, BK, BN = 2, 8, 2
     grid = lambda meta: (triton.cdiv(M, BM), triton.cdiv(N, BN))
-    out = torch.empty((M,N))
+    out = torch.empty((M,N), device=X.device)
     triton_swiglu[grid](X, Wgate, Wup, out, M, K, N, BM, BK, BN)
     return out
 
 if __name__ == "__main__":
     M, D, D_FF = 2, 2, 2
     # M, K, N
-    X = torch.randn((M,D))
-    Wgate = torch.randn((D,D_FF))
-    Wup= torch.randn((D,D_FF))
+    X = torch.randn((M,D), device="cuda")
+    Wgate = torch.randn((D,D_FF), device="cuda")
+    Wup= torch.randn((D,D_FF), device="cuda")
     triton_out = triton_swiglu_func(X, Wgate, Wup)
     torch_out = F.silu(X @ Wgate) * (X @ Wup)
     print((triton_out - torch_out).abs().max())

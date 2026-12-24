@@ -36,34 +36,6 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.const
     tl.store(out_ptr + out_range, out, mask=mask_M & mask_N)
 
 
-
-# MxN = MxK @ KxN
-@triton.jit
-def triton_matmul_old(a_ptr, b_ptr, out_ptr, M, K, N, B0: tl.constexpr, B1: tl.constexpr):
-    # i -> x, j -> y direction
-    pid_a = tl.program_id(axis=0)
-    pid_b = tl.program_id(axis=1)
-
-    offset_a = pid_a * B0 + tl.arange(0, B0)[:, None]
-    mask_a = offset_a < M
-    offset_b = pid_b * B1 + tl.arange(0, B1)[None, :]
-    mask_b = offset_b < N
-
-    out = tl.zeros((B0, B1,), dtype=tl.float32)
-
-    for i in range(0, K):
-        range_a = offset_a * K + i
-        range_b = offset_b + i * N
-
-        a = tl.load(a_ptr + range_a, mask=mask_a, other=0.)
-        b = tl.load(b_ptr + range_b, mask=mask_b, other=0.)
-
-        out = out + a * b
-
-    range_out = offset_a * N + offset_b
-    tl.store(out_ptr + range_out, out.to(out_ptr.dtype.element_ty), mask=mask_a&mask_b)
-
-
 def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
     M, K = a.shape
     K, N = b.shape

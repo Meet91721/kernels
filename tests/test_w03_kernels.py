@@ -1,7 +1,8 @@
 import pytest
 import torch
-from kernels.pytorch_kernels.w03_refs import ref_matmul
+from kernels.pytorch_kernels.w03_refs import ref_matmul, ref_matmul_swiglu
 from kernels.triton_kernels.matmul import triton_matmul_func
+from kernels.triton_kernels.swiglu import triton_swiglu_func
 
 TOLS = {
     torch.float32: (1e-3, 1e-3),
@@ -73,3 +74,21 @@ def test_matmul_non_contiguous(shape, dtype):
     out_strided = triton_matmul_func(a_strided, b_strided)
     assert out_strided.shape == (M, N) and out_strided.dtype == dtype
     torch.testing.assert_close(out_strided, ref_matmul(a_strided, b_strided), atol=atol, rtol=rtol)
+
+@pytest.mark.parametrize("dtype", DTYPES)
+@pytest.mark.parametrize(
+    "shape",
+    [(1, 64, 128), (7, 127, 255), (33, 513, 1025), (128, 2048, 6144), (512, 2048, 8192)]
+)
+def test_matmul_contiguous(shape, dtype):
+    M, D, D_FF = shape
+    # M, K, N
+    X = torch.randn((M,D), device="cuda")
+    Wgate = torch.randn((D,D_FF), device="cuda")
+    Wup= torch.randn((D,D_FF), device="cuda")
+
+    out = triton_swiglu_func(X, Wgate, Wup)
+    ref = ref_matmul_swiglu(X, Wgate, Wup)
+
+    atol, rtol = TOLS[dtype]
+    torch.testing.assert_close(out, ref, atol=atol, rtol=rtol)

@@ -49,9 +49,9 @@ def triton_swiglu(X_ptr, Wgate_ptr, Wup_ptr, out_ptr, M, K, N, BM: tl.constexpr,
 def triton_swiglu_func(X:torch.Tensor, Wgate:torch.Tensor, Wup:torch.Tensor):
     M, K = X.shape
     K, N = Wgate.shape
-    BM, BK, BN = 2, 8, 2
+    BM, BK, BN = 64, 64, 32
     grid = lambda meta: (triton.cdiv(M, BM), triton.cdiv(N, BN))
-    out = torch.empty((M,N), device=X.device)
+    out = torch.empty((M,N), device=X.device, dtype=X.dtype)
     triton_swiglu[grid](X, Wgate, Wup, out, M, K, N, BM, BK, BN)
     return out
 

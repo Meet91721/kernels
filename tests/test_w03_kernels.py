@@ -83,9 +83,9 @@ def test_matmul_non_contiguous(shape, dtype):
 def test_swiglu_contiguous(shape, dtype):
     M, D, D_FF = shape
     # M, K, N
-    X = torch.randn((M,D), device="cuda")
-    Wgate = torch.randn((D,D_FF), device="cuda")
-    Wup= torch.randn((D,D_FF), device="cuda")
+    X = torch.randn((M,D), device="cuda", dtype=dtype)
+    Wgate = torch.randn((D,D_FF), device="cuda", dtype=dtype)
+    Wup= torch.randn((D,D_FF), device="cuda", dtype=dtype)
 
     out = triton_swiglu_func(X, Wgate, Wup)
     ref = ref_matmul_swiglu(X, Wgate, Wup)

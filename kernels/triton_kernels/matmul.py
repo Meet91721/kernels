@@ -76,9 +76,14 @@ if __name__ == "__main__":
     gpu_info = get_gpu_mem_specs()
     shapes = [(1, 2048, 6144), (16, 2048, 6144), (512, 2048, 6144), (2048, 2048, 2048), (4096, 4096, 4096)]
     dtypes = [torch.float32, torch.float16, torch.bfloat16]
+    header = f"{'Shape':<18} | {'Kernel':<15} | {'ms':>8} | {'TFLOPS':>8} | {'GB/s':>8} | {'Roof %':>7} | {'Regime':<7}"
+    sep = "-" * len(header)
     for dtype in dtypes:
+        print(f"\n=== {dtype} (Peak: {PEAK_TFLOPS[dtype]} TFLOPS, {gpu_info['peak_bw_gbps']:.1f} GB/s) ===")
+        print(header)
+        print(sep)
         for shape in shapes:
-            M,K,N = shape
+            M, K, N = shape
             a = torch.randn((M, K), device="cuda", dtype=dtype)
             b = torch.randn((K, N), device="cuda", dtype=dtype)
             for name, fn in [
@@ -87,5 +92,5 @@ if __name__ == "__main__":
                 ("triton_matmul", lambda: triton_matmul_func(a, b)),
             ]:
                 ms, tflops, gbps, pct_roofline, regime = do_bench_matmul(fn, M, K, N, a.element_size(), gpu_info["peak_bw_gbps"], PEAK_TFLOPS[dtype])
-                print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {tflops:8.4f} | {gbps:8.2f} | {pct_roofline:6.1f} | {name:<15}%")
-                print("-" * 64)
+                print(f"{str(shape):<18} | {name:<15} | {ms:8.4f} | {tflops:8.4f} | {gbps:8.2f} | {pct_roofline:6.1f}% | {regime:<7}")
+            print(sep)

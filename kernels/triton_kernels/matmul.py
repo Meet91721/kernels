@@ -44,8 +44,8 @@ def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
     grid = lambda meta: (triton.cdiv(M, BM), triton.cdiv(N, BN),)
     out = torch.empty((M, N), device=a.device, dtype=a.dtype)
     triton_matmul[grid](a, b, out, M, K, N, BM, BN, BK,
-                        a.stride(1), a.stride(0), b.stride(1), b.stride(0),
-                        out.stride(1), out.stride(0))
+                        a.stride(0), a.stride(1), b.stride(0), b.stride(1),
+                        out.stride(0), out.stride(1))
     return out
 
 

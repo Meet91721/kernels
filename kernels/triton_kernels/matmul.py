@@ -4,6 +4,8 @@ import triton.language as tl
 from kernels.helpers.bench import do_bench, get_gpu_mem_specs
 from kernels.pytorch_kernels.w03_refs import ref_matmul
 
+PEAK_TFLOPS = {torch.float16: 65.0, torch.float32: 8.1, torch.bfloat16: 8.1}
+
 # MxN = MxK @ KxN
 @triton.jit
 def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr,
@@ -34,7 +36,7 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.const
         out = tl.dot(a, b, acc=out)
 
     out_range = offset_M * stride_om + offset_N * stride_on
-    tl.store(out_ptr + out_range, out, mask=mask_M & mask_N)
+    tl.store(out_ptr + out_range, out.to(out_ptr.dtype.element_ty), mask=mask_M & mask_N)
 
 
 def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
@@ -48,6 +50,20 @@ def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
                         out.stride(0), out.stride(1))
     return out
 
+def do_bench_matmul(fn, M: int, K: int, N: int, elem_bytes: int, peak_gbps: float, peak_tflops: float):
+    ms, min_ms, max_ms = triton.testing.do_bench(
+        fn, warmup=25, rep=100, quantiles=[0.5, 0.2, 0.8]
+    )
+    flops = 2 * M * K * N
+    total_bytes = (M * K + K * N + M * N) * elem_bytes
+    tflops = flops / (ms * 1e9)
+    gbps = total_bytes / (ms * 1e6)
+
+    t_compute_ms = flops / (peak_tflops * 1e9)
+    t_mem_ms = total_bytes / (peak_gbps * 1e6)
+    regime = "compute" if t_compute_ms >= t_mem_ms else "bw"
+    pct_roofline = (max(t_compute_ms, t_mem_ms) / ms) * 100.0
+    return ms, tflops, gbps, pct_roofline, regime
 
 if __name__ == "__main__":
     M, K, N = 1024, 4096, 1024
@@ -56,3 +72,20 @@ if __name__ == "__main__":
     triton_out = triton_matmul_func(a, b)
     torch_out = a@b
     print((triton_out - torch_out).abs().max())
+
+    gpu_info = get_gpu_mem_specs()
+    shapes = [(1, 2048, 6144), (16, 2048, 6144), (512, 2048, 6144), (2048, 2048, 2048), (4096, 4096, 4096)]
+    dtypes = [torch.float32, torch.float16, torch.bfloat16]
+    for dtype in dtypes:
+        for shape in shapes:
+            M,K,N = shape
+            a = torch.randn((M, K), device="cuda", dtype=dtype)
+            b = torch.randn((K, N), device="cuda", dtype=dtype)
+            for name, fn in [
+                ("naive.matmul", lambda: ref_matmul(a, b)),
+                ("torch.matmul", lambda: torch.matmul(a, b)),
+                ("triton_matmul", lambda: triton_matmul_func(a, b)),
+            ]:
+                ms, tflops, gbps, pct_roofline, regime = do_bench_matmul(fn, M, K, N, a.element_size(), gpu_info["peak_bw_gbps"], PEAK_TFLOPS[dtype])
+                print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {tflops:8.4f} | {gbps:8.2f} | {pct_roofline:6.1f} | {name:<15}%")
+                print("-" * 64)

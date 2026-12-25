@@ -83,9 +83,59 @@ def test_matmul_non_contiguous(shape, dtype):
 def test_swiglu_contiguous(shape, dtype):
     M, D, D_FF = shape
     # M, K, N
-    X = torch.randn((M,D), device="cuda", dtype=dtype)
-    Wgate = torch.randn((D,D_FF), device="cuda", dtype=dtype)
-    Wup= torch.randn((D,D_FF), device="cuda", dtype=dtype)
+    scale = D ** -0.5
+    X = torch.randn((M, D), device="cuda", dtype=dtype)
+    Wgate = torch.randn((D, D_FF), device="cuda", dtype=dtype) * scale
+    Wup = torch.randn((D, D_FF), device="cuda", dtype=dtype) * scale
+
+
+    # never knew scale is so intelligently engineered:
+    # Basically this test will fail on high D because the error will keep getting accumulated and it scales at a rate of D**2.
+    # All that we are doing in matmul is that: summation (0, D) -> xi * wi
+    # if the error per element is give by : var(xi)
+    # Explain in this way:
+    # 1. How is the error accumulated/scaled with the operations?
+    # 2. How to make the output error constant / how to choose the scaling factor?
+    # Think of it like this:
+    # both of the X and the Wgate comes from the normal distribution: N(0, 1)
+    # which means that every element of their resultant matmul is made up using:
+    # summation over D xi * wgatei
+    # This will have variance of D
+    # Let us rewrite the formula as:
+    # swiglu = silu(g) * u
+    # where silu(g) = g * sigmoid(g)
+    # where g = X @ Wgate and u = x @ Wup
+    # Now for a bigger values of g, sigmoid(g) becomes ~1
+    # which means that silu(g) becomes ~g
+    # this means that swiglu ~= g * u
+    # So finally we have to find the error of the hadamard product of 2 different matmuls
+    # Since all X, Wgate, Wup are made up from the normal random distributions; they can be represented as N(0, 1)
+    # Now, each element of g or u is made of summation over D of Xi * Wi
+    # The output belongs to this distribution: N(0, D)
+    # Now suppose D = 2048
+    # The standard deviation of the matmul becomes: sqrt(D) ~45
+    # Around 2.2 * std dev = 100
+    # 2.2 of standard deviation represents around 1.4% of the entries. For a matrix of shape 2048x6144 this comes to around 1.76M elements
+    # So ~100 can be considered as a very common value in this test
+    # now let us calculate the error that we can get from u:
+    # The number 45 lies between 32(2^5) and 64(2^6)
+    # Now to calculate the ULP in this range for FP32, we can do the following:
+    # 2**(5-23) = 3.8 * (10**-6)
+    # so the error after 2048 additions will become: sqrt(2048) * 1ULP = 45 * 3.8 * (10**-6) ~ 10 ** -4
+    # Now the swiglu is calculated as: g * u
+    # Therefore delta swiglu is calculated as : |g| * delta(u) + |u| * delta(g)
+    # |g| * delta(u) can be equal to 100 * (10**-4) ~ (10 ** -2) and this is bigger than 10**-3 and thus our tests fails.
+    # We now know that the errors in here increases linearly with the D, so somehow we will have to make it constant.
+    # First let us write the variance of the matmul:
+    # variance of i,j the element in the matmul can be calculated by:
+    # var(sum over D xi*wi) = sum over D(var(x) * var(w)) = D * 1 * 1
+    # Now if we scale the w by c then the var(w) becomes c**2
+    # var(sum over D xi*wi) = D * 1 * (c**2)
+    # To make it constant:
+    # D * (c ** 2) = 1
+    # c = 1 / sqrt(D)
+    # !!!!!!!!
+
 
     out = triton_swiglu_func(X, Wgate, Wup)
     ref = ref_matmul_swiglu(X, Wgate, Wup)

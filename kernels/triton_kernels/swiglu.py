@@ -8,7 +8,10 @@ import torch.nn.functional as F
 # Wgate_ptr: K, N
 # Wup_ptr: K, N
 @triton.jit
-def triton_swiglu(X_ptr, Wgate_ptr, Wup_ptr, out_ptr, M, K, N, BM: tl.constexpr, BK: tl.constexpr, BN: tl.constexpr):
+def triton_swiglu(X_ptr, Wgate_ptr, Wup_ptr, out_ptr, M, K, N,
+                  stride_xm, stride_xk, stride_wgk, stride_wgn,
+                  stride_wuk, stride_wun, stride_oum, stride_oun,
+                  BM: tl.constexpr, BK: tl.constexpr, BN: tl.constexpr):
     pid_M = tl.program_id(axis=0)
     pid_N = tl.program_id(axis=1)
 
@@ -25,12 +28,13 @@ def triton_swiglu(X_ptr, Wgate_ptr, Wup_ptr, out_ptr, M, K, N, BM: tl.constexpr,
         offset_k = k + tl.arange(0, BK)
         mask_k = offset_k < K
 
-        range_x = offset_M * K + offset_k[None, :]
+        range_x = offset_M * stride_xm + offset_k[None, :] * stride_xk
         x = tl.load(X_ptr + range_x, mask=mask_M & mask_k[None, :],  other=0.)
 
-        range_w = offset_k[:, None] * N + offset_N
-        wgt = tl.load(Wgate_ptr + range_w, mask = mask_k[:, None] & mask_N, other=0.)
-        wup = tl.load(Wup_ptr+ range_w, mask = mask_k[:, None] & mask_N, other=0.)
+        range_wgt = offset_k[:, None] * stride_wgk + offset_N * stride_wgn
+        range_wup = offset_k[:, None] * stride_wuk + offset_N * stride_wun
+        wgt = tl.load(Wgate_ptr + range_wgt, mask = mask_k[:, None] & mask_N, other=0.)
+        wup = tl.load(Wup_ptr+ range_wup, mask = mask_k[:, None] & mask_N, other=0.)
 
         o_gate = tl.dot(x, wgt, acc=o_gate)
         o_up = tl.dot(x, wup, acc=o_up)
@@ -40,10 +44,8 @@ def triton_swiglu(X_ptr, Wgate_ptr, Wup_ptr, out_ptr, M, K, N, BM: tl.constexpr,
     silu_gate = o_gate / (1 + exps)
     out = silu_gate * o_up
 
-    range_out = offset_M * N + offset_N
+    range_out = offset_M * stride_oum + offset_N * stride_oun
     tl.store(out_ptr + range_out, out.to(out_ptr.dtype.element_ty), mask=mask_M & mask_N)
-
-
 
 
 def triton_swiglu_func(X:torch.Tensor, Wgate:torch.Tensor, Wup:torch.Tensor):
@@ -52,7 +54,10 @@ def triton_swiglu_func(X:torch.Tensor, Wgate:torch.Tensor, Wup:torch.Tensor):
     BM, BK, BN = 64, 64, 32
     grid = lambda meta: (triton.cdiv(M, BM), triton.cdiv(N, BN))
     out = torch.empty((M,N), device=X.device, dtype=X.dtype)
-    triton_swiglu[grid](X, Wgate, Wup, out, M, K, N, BM, BK, BN)
+    triton_swiglu[grid](X, Wgate, Wup, out, M, K, N,
+                        X.stride(0), X.stride(1), Wgate.stride(0), Wgate.stride(1),
+                        Wup.stride(0), Wup.stride(1), out.stride(0), out.stride(1),
+                        BM, BK, BN)
     return out
 
 if __name__ == "__main__":

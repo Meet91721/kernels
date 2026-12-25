@@ -142,3 +142,73 @@ def test_swiglu_contiguous(shape, dtype):
 
     atol, rtol = TOLS[dtype]
     torch.testing.assert_close(out, ref, atol=atol, rtol=rtol)
+
+
+@pytest.mark.parametrize("dtype", DTYPES)
+@pytest.mark.parametrize(
+    "shape",
+    [(1, 64, 128), (7, 127, 255), (33, 513, 1025), (128, 2048, 6144), (512, 2048, 8192)]
+)
+def test_swiglu_non_contiguous(shape, dtype):
+    M, D, D_FF = shape
+    scale = D ** -0.5
+    atol, rtol = TOLS[dtype]
+
+    # Case 1: Transposed weights (NT layout, e.g. X @ W.T -> stride == (1, D))
+    X = torch.randn((M, D), device="cuda", dtype=dtype)
+    Wgate_t = (torch.randn((D_FF, D), device="cuda", dtype=dtype) * scale).T
+    Wup_t = (torch.randn((D_FF, D), device="cuda", dtype=dtype) * scale).T
+    assert not Wgate_t.is_contiguous() and Wgate_t.stride() == (1, D)
+    assert not Wup_t.is_contiguous() and Wup_t.stride() == (1, D)
+    out = triton_swiglu_func(X, Wgate_t, Wup_t)
+    assert out.shape == (M, D_FF) and out.dtype == dtype
+    torch.testing.assert_close(out, ref_matmul_swiglu(X, Wgate_t, Wup_t), atol=atol, rtol=rtol)
+
+    # Case 2: Asymmetric weight layouts (Wgate transposed, Wup contiguous)
+    Wup_c = torch.randn((D, D_FF), device="cuda", dtype=dtype) * scale
+    out_asym = triton_swiglu_func(X, Wgate_t, Wup_c)
+    assert out_asym.shape == (M, D_FF) and out_asym.dtype == dtype
+    torch.testing.assert_close(out_asym, ref_matmul_swiglu(X, Wgate_t, Wup_c), atol=atol, rtol=rtol)
+    del Wup_c
+
+    # Case 3: Transposed X with transposed weights (all transposed)
+    X_t = torch.randn((D, M), device="cuda", dtype=dtype).T
+    if M > 1:
+        assert not X_t.is_contiguous() and X_t.stride() == (1, M)
+    out_ttt = triton_swiglu_func(X_t, Wgate_t, Wup_t)
+    assert out_ttt.shape == (M, D_FF) and out_ttt.dtype == dtype
+    torch.testing.assert_close(out_ttt, ref_matmul_swiglu(X_t, Wgate_t, Wup_t), atol=atol, rtol=rtol)
+    del X_t, Wgate_t, Wup_t
+
+    # Case 4: Fused gate+up weight matrix chunked along dim=-1 -> stride == (2 * D_FF, 1)
+    W_gate_up = torch.randn((D, 2 * D_FF), device="cuda", dtype=dtype) * scale
+    Wg_chunk, Wu_chunk = W_gate_up.chunk(2, dim=-1)
+    assert not Wg_chunk.is_contiguous() and Wg_chunk.stride() == (2 * D_FF, 1)
+    assert not Wu_chunk.is_contiguous() and Wu_chunk.stride() == (2 * D_FF, 1)
+    out_chunk = triton_swiglu_func(X, Wg_chunk, Wu_chunk)
+    assert out_chunk.shape == (M, D_FF) and out_chunk.dtype == dtype
+    torch.testing.assert_close(out_chunk, ref_matmul_swiglu(X, Wg_chunk, Wu_chunk), atol=atol, rtol=rtol)
+    del X, W_gate_up, Wg_chunk, Wu_chunk
+
+    # Case 5: Outer-strided views with distinct strides per input
+    X_slice = torch.randn((M, D * 2), device="cuda", dtype=dtype)[:, :D]
+    Wg_slice = (torch.randn((D * 2, D_FF), device="cuda", dtype=dtype) * scale)[::2, :]
+    Wu_slice = (torch.randn((D, D_FF * 3), device="cuda", dtype=dtype) * scale)[:, :D_FF]
+    assert X_slice.stride() == (2 * D, 1)
+    assert not Wg_slice.is_contiguous() and Wg_slice.stride() == (2 * D_FF, 1)
+    assert not Wu_slice.is_contiguous() and Wu_slice.stride() == (3 * D_FF, 1)
+    out_slice = triton_swiglu_func(X_slice, Wg_slice, Wu_slice)
+    assert out_slice.shape == (M, D_FF) and out_slice.dtype == dtype
+    torch.testing.assert_close(out_slice, ref_matmul_swiglu(X_slice, Wg_slice, Wu_slice), atol=atol, rtol=rtol)
+    del X_slice, Wg_slice, Wu_slice
+
+    # Case 6: Strided along both dims (inner stride == 2)
+    X_strided = torch.randn((M * 2, D * 2), device="cuda", dtype=dtype)[::2, ::2]
+    Wg_strided = (torch.randn((D * 2, D_FF * 2), device="cuda", dtype=dtype) * scale)[::2, ::2]
+    Wu_strided = (torch.randn((D * 2, D_FF * 2), device="cuda", dtype=dtype) * scale)[::2, ::2]
+    assert not X_strided.is_contiguous() and X_strided.stride() == (4 * D, 2)
+    assert not Wg_strided.is_contiguous() and Wg_strided.stride() == (4 * D_FF, 2)
+    assert not Wu_strided.is_contiguous() and Wu_strided.stride() == (4 * D_FF, 2)
+    out_strided = triton_swiglu_func(X_strided, Wg_strided, Wu_strided)
+    assert out_strided.shape == (M, D_FF) and out_strided.dtype == dtype
+    torch.testing.assert_close(out_strided, ref_matmul_swiglu(X_strided, Wg_strided, Wu_strided), atol=atol, rtol=rtol)

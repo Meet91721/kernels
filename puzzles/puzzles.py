@@ -614,15 +614,17 @@ def flashatt_spec(
 # deno = deno_new
 # max_val = max_new
 
+log2_e = 1.44269504
+myexp = lambda x: tl.exp2(log2_e * x)
 @triton.jit
 def flashatt_kernel(
     q_ptr, k_ptr, v_ptr, z_ptr, N0, T, B0: tl.constexpr, B1: tl.constexpr
 ):
     block_id_i = tl.program_id(0)
-    log2_e = 1.44269504
-    myexp = lambda x: tl.exp2(log2_e * x)
     offset = block_id_i + tl.arange(0, B0)
-    running_out = tl.zeros(B0, tl.float32)
+    running_out = tl.zeros((B0,), tl.float32)
+    running_sum = tl.zeros((B0,), tl.float32)
+    running_max = tl.zeros((B0,), tl.float32)
     running_sum = tl.zeros(B0, tl.float32)
     running_max = tl.zeros(B0, tl.float32)
     for t in range(0, T, B1):
@@ -634,9 +636,9 @@ def flashatt_kernel(
         s = tl.dot(q, k)
 
         new_max = tl.maximum(tl.max(s, axis=1), running_max)
-        new_sum = running_sum * myexp(running_max) / myexp(new_max) + tl.sum(myexp(s - new_max), axis=1)
+        new_sum = running_sum * tl.exp(running_max) / tl.exp(new_max) + tl.sum(tl.exp(s - new_max), axis=1)
 
-        running_out = (running_out * (myexp(running_max) / myexp(new_max)) * (running_sum) + tl.sum(myexp(s-new_max)) * v) / new_sum
+        running_out = (running_out * (tl.exp(running_max) / tl.exp(new_max)) * (running_sum) + tl.sum(tl.exp(s-new_max)) * v) / new_sum
         running_sum = new_sum
         running_max = new_max
 

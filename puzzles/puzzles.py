@@ -625,8 +625,6 @@ def flashatt_kernel(
     running_out = tl.zeros((B0,), tl.float32)
     running_sum = tl.zeros((B0,), tl.float32)
     running_max = tl.zeros((B0,), tl.float32)
-    running_sum = tl.zeros(B0, tl.float32)
-    running_max = tl.zeros(B0, tl.float32)
     for t in range(0, T, B1):
 
         q = tl.load(q_ptr + offset, mask=offset < N0, other=-float("INF"))[:, None]

@@ -632,7 +632,7 @@ def flashatt_kernel(
         k = tl.load(k_ptr + offset_k, mask=offset_k < T, other=0.)[None, :]
         v = tl.load(v_ptr + offset_k, mask=offset_k < T, other=0.)[None, :]
         s = q * k
-        s = tl.where(offset_k[None, :], s, -float('INF'))
+        s = tl.where(offset_k[None, :] < T, s, -float('INF'))
         new_max = tl.maximum(tl.max(s, axis=1)[:, None], running_max)
         # xx = running_sum * tl.exp(running_max) / tl.exp(new_max)
         # if t == B1 * 2:

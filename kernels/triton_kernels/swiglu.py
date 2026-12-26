@@ -1,7 +1,10 @@
 import torch, triton
 import triton.language as tl
 import torch.nn.functional as F
+from kernels.helpers.bench import get_gpu_mem_specs
+from kernels.pytorch_kernels.w03_refs import ref_matmul_swiglu
 
+PEAK_TFLOPS = {torch.float16: 65.0, torch.float32: 8.1, torch.bfloat16: 8.1}
 
 # MxN -> MxK @ KxN
 # X_ptr: M,K
@@ -60,12 +63,59 @@ def triton_swiglu_func(X:torch.Tensor, Wgate:torch.Tensor, Wup:torch.Tensor):
                         BM, BK, BN)
     return out
 
+def do_bench_swiglu(fn, M: int, K: int, N: int, elem_bytes: int, peak_gbps: float, peak_tflops: float):
+    ms, min_ms, max_ms = triton.testing.do_bench(
+        fn, warmup=25, rep=100, quantiles=[0.5, 0.2, 0.8]
+    )
+    flops = 4 * K * M * N + 4 * M * N
+    total_bytes = (M * K + 2 * K * N + M * N) * elem_bytes
+    tflops = flops / (ms * 1e9)
+    gbps = total_bytes / (ms * 1e6)
+
+    t_compute_ms = flops / (peak_tflops * 1e9)
+    t_mem_ms = total_bytes / (peak_gbps * 1e6)
+    regime = "compute" if t_compute_ms >= t_mem_ms else "bw"
+    pct_roofline = (max(t_compute_ms, t_mem_ms) / ms) * 100.0
+    return ms, tflops, gbps, pct_roofline, regime
+
+
 if __name__ == "__main__":
-    M, D, D_FF = 2, 2, 2
-    # M, K, N
-    X = torch.randn((M,D), device="cuda")
-    Wgate = torch.randn((D,D_FF), device="cuda")
-    Wup= torch.randn((D,D_FF), device="cuda")
-    triton_out = triton_swiglu_func(X, Wgate, Wup)
-    torch_out = F.silu(X @ Wgate) * (X @ Wup)
-    print((triton_out - torch_out).abs().max())
+    gpu_info = get_gpu_mem_specs()
+    shapes = [
+        # K = 2048, N = 6144 (LFM3 / 3x FFN)
+        (1, 2048, 6144),
+        (16, 2048, 6144),
+        (512, 2048, 6144),
+        (2048, 2048, 6144),
+        # K = 2048, N = 8192 (4x FFN)
+        (1, 2048, 8192),
+        (16, 2048, 8192),
+        (512, 2048, 8192),
+        (2048, 2048, 8192),
+    ]
+    dtypes = [torch.float32, torch.float16, torch.bfloat16]
+    for dtype in dtypes:
+        print(f"\n=== {dtype} (Peak: {PEAK_TFLOPS[dtype]} TFLOPS, {gpu_info['peak_bw_gbps']:.1f} GB/s) ===")
+        print(header)
+        print(sep)
+        for shape in shapes:
+            # M, K, N
+            M, D, D_FF = shape
+            X = torch.randn((M,D), device="cuda")
+            scale = D ** (-0.5)
+            Wgate = torch.randn((D,D_FF), device="cuda") * scale
+            Wup= torch.randn((D,D_FF), device="cuda") * scale
+            header = f"{'Shape':<18} | {'Kernel':<15} | {'ms':>8} | {'TFLOPS':>8} | {'GB/s':>8} | {'Roof %':>7} | {'Regime':<7}"
+            sep = "-" * len(header)
+            for name, fn in [
+                ("naive.swiglu", lambda: ref_matmul_swiglu(X, Wgate, Wup)),
+                ("torch.swiglu", lambda: F.silu(X @ Wgate) * (X @ Wup)),
+                ("triton_swiglu", lambda: triton_swiglu_func(X, Wgate, Wup)),
+            ]:
+                ms, tflops, gbps, pct_roofline, regime = do_bench_swiglu(fn, M, D, D_FF, X.element_size(), gpu_info["peak_bw_gbps"], PEAK_TFLOPS[dtype])
+                print(f"{str(shape):<18} | {name:<15} | {ms:8.4f} | {tflops:8.4f} | {gbps:8.2f} | {pct_roofline:6.1f}% | {regime:<7}")
+            print(sep)
+
+            triton_out = triton_swiglu_func(X, Wgate, Wup)
+            torch_out = F.silu(X @ Wgate) * (X @ Wup)
+            print((triton_out - torch_out).abs().max())

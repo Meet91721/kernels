@@ -618,10 +618,10 @@ log2_e = 1.44269504
 myexp = lambda x: tl.exp2(log2_e * x)
 @triton.jit
 def flashatt_kernel(
-    q_ptr, k_ptr, v_ptr, z_ptr, N0, T, B0: tl.constexpr, B1: tl.constexpr
+        q_ptr, k_ptr, v_ptr, z_ptr, N0, T, B0: tl.constexpr, B1: tl.constexpr
 ):
     block_id_i = tl.program_id(0)
-    offset = block_id_i + tl.arange(0, B0)
+    offset = block_id_i * B0 + tl.arange(0, B0)
     running_out = tl.zeros((B0,), tl.float32)[:, None]
     running_sum = tl.zeros((B0,), tl.float32)[:, None]
     running_max = tl.zeros((B0,), tl.float32)[:, None]
@@ -633,13 +633,27 @@ def flashatt_kernel(
         v = tl.load(v_ptr + offset_k, mask=offset_k < T, other=-float("INF"))[None, :]
         s = q * k
         new_max = tl.maximum(tl.max(s, axis=1)[:, None], running_max)
+        # xx = running_sum * tl.exp(running_max) / tl.exp(new_max)
+        # if t == B1 * 2:
+            # xx = s - new_max
+            # tl.device_print("running_max", running_max)
+            # tl.device_print("new_max", new_max)
+            # tl.device_print("s",xx)
+            # tl.static_print("shapemehere",xx.shape)
+            # tl.device_print("new_max", new_max)
+
         new_sum = running_sum * tl.exp(running_max) / tl.exp(new_max) + tl.sum(tl.exp(s - new_max), axis=1)[:, None]
+        # tl.device_print("running", new_sum)
 
         running_out = (running_out * (tl.exp(running_max) / tl.exp(new_max)) * (running_sum) + tl.sum(tl.exp(s-new_max) * v)[:, None]) / new_sum
         running_sum = new_sum
         running_max = new_max
 
-    tl.store(z_ptr + offset, running_out[:], mask=offset<N0)
+
+    # tl.device_print("running", running_out)
+    # tl.device_print("running", offset)
+    running_out = tl.reshape(running_out, (B0,))
+    tl.store(z_ptr + offset, running_out, mask=offset<N0)
 
 
 r"""

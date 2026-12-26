@@ -95,18 +95,18 @@ if __name__ == "__main__":
     ]
     dtypes = [torch.float32, torch.float16, torch.bfloat16]
     for dtype in dtypes:
+        header = f"{'Shape':<18} | {'Kernel':<15} | {'ms':>8} | {'TFLOPS':>8} | {'GB/s':>8} | {'Roof %':>7} | {'Regime':<7}"
+        sep = "-" * len(header)
         print(f"\n=== {dtype} (Peak: {PEAK_TFLOPS[dtype]} TFLOPS, {gpu_info['peak_bw_gbps']:.1f} GB/s) ===")
         print(header)
         print(sep)
         for shape in shapes:
             # M, K, N
             M, D, D_FF = shape
-            X = torch.randn((M,D), device="cuda")
+            X = torch.randn((M,D), device="cuda", dtype=dtype)
             scale = D ** (-0.5)
-            Wgate = torch.randn((D,D_FF), device="cuda") * scale
-            Wup= torch.randn((D,D_FF), device="cuda") * scale
-            header = f"{'Shape':<18} | {'Kernel':<15} | {'ms':>8} | {'TFLOPS':>8} | {'GB/s':>8} | {'Roof %':>7} | {'Regime':<7}"
-            sep = "-" * len(header)
+            Wgate = torch.randn((D,D_FF), device="cuda", dtype=dtype) * scale
+            Wup= torch.randn((D,D_FF), device="cuda", dtype=dtype) * scale
             for name, fn in [
                 ("naive.swiglu", lambda: ref_matmul_swiglu(X, Wgate, Wup)),
                 ("torch.swiglu", lambda: F.silu(X @ Wgate) * (X @ Wup)),

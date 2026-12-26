@@ -43,8 +43,13 @@ if __name__ == "__main__":
     device = torch.device('cuda')
     dtypes = [torch.float16, torch.float32, torch.bfloat16]
     M = 4096
-    D = [2048, 2304, 4096, 5120, 8192]
+    D = [2048, 2304, 4096, 5120, 6144, 8192]
+    header = f"{'Shape':<14} | {'Kernel':<15} | {'ms':>8} | {'GB/s':>8} | {'Peak %':>7}"
+    sep = "-" * len(header)
     for dtype in dtypes:
+        print(f"\n=== {dtype} ({gpu_info['name']}, Peak: {gpu_info['peak_bw_gbps']:.1f} GB/s) ===")
+        print(header)
+        print(sep)
         for d in D:
             shape = (M, d)
             a = torch.randn((shape), device=device, dtype=dtype)
@@ -57,4 +62,4 @@ if __name__ == "__main__":
             ]:
                 ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
                 print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")
-            print("-" * 64)
+            print(sep)

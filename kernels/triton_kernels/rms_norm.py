@@ -45,19 +45,26 @@ if __name__ == "__main__":
     D = [2048, 2304, 4096]
     M = [1, 16, 512, 2048, 8192]
     num_warps = [2, 4, 8, 16]
-    for num_warp in num_warps:
-        for dtype in dtypes:
-            for m in M:
-                for d in D:
-                    shape = (m,d)
-                    a = torch.randn(shape, device=device, dtype=dtype)
-                    b = torch.randn((shape[1]), device=device, dtype=dtype)
-                    total_bytes = a.numel() * 2 * a.element_size() + b.numel() * 1 * b.element_size()
-                    for name, fn in [
-                        ("naive.rms_norm", lambda: ref_rmsnorm(a, b)),
-                        ("torch.rms_norm", lambda: F.rms_norm(a, normalized_shape=(shape[1],), weight=b, eps=1e-6)),
-                        ("triton_rms_norm", lambda: triton_rmsnorm_func(a, b, num_warps=num_warp)),
-                    ]:
-                        ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
-                        print(f"{str((shape)):<14} | {name:<15} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")
-                    print("-" * 64)
+    header = f"{'Shape':<14} | {'Kernel':<22} | {'ms':>8} | {'GB/s':>8} | {'Peak %':>7}"
+    sep = "-" * len(header)
+    for dtype in dtypes:
+        print(f"\n=== {dtype} ({gpu_info['name']}, Peak: {gpu_info['peak_bw_gbps']:.1f} GB/s) ===")
+        print(header)
+        print(sep)
+        for m in M:
+            for d in D:
+                shape = (m, d)
+                a = torch.randn(shape, device=device, dtype=dtype)
+                b = torch.randn((shape[1],), device=device, dtype=dtype)
+                total_bytes = a.numel() * 2 * a.element_size() + b.numel() * 1 * b.element_size()
+                benchmarks = [
+                    ("naive.rms_norm", lambda: ref_rmsnorm(a, b)),
+                    ("torch.rms_norm", lambda: F.rms_norm(a, normalized_shape=(shape[1],), weight=b, eps=1e-6)),
+                ] + [
+                    (f"triton_rms_norm(w={nw})", lambda nw=nw: triton_rmsnorm_func(a, b, num_warps=nw))
+                    for nw in num_warps
+                ]
+                for name, fn in benchmarks:
+                    ms, gbps, pct = do_bench(fn, total_bytes, gpu_info["peak_bw_gbps"])
+                    print(f"{str(shape):<14} | {name:<22} | {ms:8.4f} | {gbps:8.2f} | {pct:6.1f}%")
+                print(sep)

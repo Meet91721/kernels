@@ -624,7 +624,7 @@ def flashatt_kernel(
     offset = block_id_i * B0 + tl.arange(0, B0)
     running_out = tl.zeros((B0,), tl.float32)[:, None]
     running_sum = tl.zeros((B0,), tl.float32)[:, None]
-    running_max = tl.zeros((B0,), tl.float32)[:, None]
+    running_max = tl.full((B0,1), -float("INF"), tl.float32)
     for t in range(0, T, B1):
 
         q = tl.load(q_ptr + offset, mask=offset < N0, other=0.)[:, None]
@@ -643,10 +643,12 @@ def flashatt_kernel(
             # tl.static_print("shapemehere",xx.shape)
             # tl.device_print("new_max", new_max)
 
-        new_sum = running_sum * tl.exp(running_max) / tl.exp(new_max) + tl.sum(tl.exp(s - new_max), axis=1)[:, None]
+        alpha_running_max = tl.exp(running_max - new_max)
+        alpha_s = tl.exp(s - new_max)
+        new_sum = running_sum * alpha_running_max + tl.sum(alpha_s, axis=1)[:, None]
         # tl.device_print("running", new_sum)
 
-        running_out = (running_out * (tl.exp(running_max) / tl.exp(new_max)) * (running_sum) + tl.sum(tl.exp(s-new_max) * v, axis=1)[:, None]) / new_sum
+        running_out = (running_out * alpha_running_max * (running_sum) + tl.sum(alpha_s * v, axis=1)[:, None]) / new_sum
         running_sum = new_sum
         running_max = new_max
 

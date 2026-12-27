@@ -9,7 +9,7 @@ PEAK_TFLOPS = {torch.float16: 65.0, torch.float32: 8.1, torch.bfloat16: 8.1}
 # MxN = MxK @ KxN
 @triton.jit
 def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr,
-                  stride_am, stride_ak, stride_bk, stride_bn, stride_om, stride_on, GROUP_SIZE_M):
+                  stride_am, stride_ak, stride_bk, stride_bn, stride_om, stride_on, GROUP_SIZE_M: tl.constexpr):
     program_id = tl.program_id(axis=0)
     pid_M = (program_id % GROUP_SIZE_M) + program_id // (GROUP_SIZE_M * tl.cdiv(N, BN))
     program_id = program_id % (GROUP_SIZE_M * tl.cdiv(N, BN))
@@ -43,7 +43,7 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.const
     tl.store(out_ptr + out_range, out.to(out_ptr.dtype.element_ty), mask=mask_M & mask_N)
 
 
-def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
+def triton_matmul_swizzled_func(a:torch.Tensor, b:torch.Tensor):
     M, K = a.shape
     K, N = b.shape
     BM, BK, BN = 64, 64, 32
@@ -73,7 +73,7 @@ if __name__ == "__main__":
     M, K, N = 1024, 4096, 1024
     a = torch.randn((M, K), device="cuda", dtype=torch.float32)
     b = torch.randn((K, N), device="cuda", dtype=torch.float32)
-    triton_out = triton_matmul_func(a, b)
+    triton_out = triton_matmul_swizzled_func(a, b)
     torch_out = a@b
     print((triton_out - torch_out).abs().max())
 

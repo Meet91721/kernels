@@ -11,7 +11,7 @@ PEAK_TFLOPS = {torch.float16: 65.0, torch.float32: 8.1, torch.bfloat16: 8.1}
 def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr,
                   stride_am, stride_ak, stride_bk, stride_bn, stride_om, stride_on, GROUP_SIZE_M):
     program_id = tl.program_id(axis=0)
-    pid_M = (program_id % GROUP_SIZE_M) + program_id / (GROUP_SIZE_M * tl.cdiv(N, BN))
+    pid_M = (program_id % GROUP_SIZE_M) + program_id // (GROUP_SIZE_M * tl.cdiv(N, BN))
     program_id = program_id % (GROUP_SIZE_M * tl.cdiv(N, BN))
     pid_N = tl.cdiv(program_id, GROUP_SIZE_M) % (tl.cdiv(N, BN))
     # pid_M = tl.program_id(axis=0)
@@ -51,7 +51,7 @@ def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
     out = torch.empty((M, N), device=a.device, dtype=a.dtype)
     triton_matmul[grid](a, b, out, M, K, N, BM, BN, BK,
                         a.stride(0), a.stride(1), b.stride(0), b.stride(1),
-                        out.stride(0), out.stride(1))
+                        out.stride(0), out.stride(1), 2)
     return out
 
 def do_bench_matmul(fn, M: int, K: int, N: int, elem_bytes: int, peak_gbps: float, peak_tflops: float):

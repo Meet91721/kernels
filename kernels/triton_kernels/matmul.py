@@ -1,10 +1,8 @@
 import torch
 import triton
 import triton.language as tl
-from kernels.helpers.bench import do_bench, get_gpu_mem_specs
+from kernels.helpers.bench import do_bench_gemm, get_gpu_mem_specs
 from kernels.pytorch_kernels.w03_refs import ref_matmul
-
-PEAK_TFLOPS = {torch.float16: 65.0, torch.float32: 8.1, torch.bfloat16: 8.1}
 
 # MxN = MxK @ KxN
 @triton.jit
@@ -33,7 +31,7 @@ def triton_matmul(a_ptr, b_ptr, out_ptr, M, K, N, BM: tl.constexpr, BN: tl.const
         a = tl.load(a_ptr + range_a, mask=mask_M & mask_K[None, :], other=0.)
         b = tl.load(b_ptr + range_b, mask=mask_K[:, None] & mask_N, other=0.)
 
-        out = tl.dot(a, b, acc=out)
+        out = tl.dot(a, b, acc=out, input_precision='ieee')
 
     out_range = offset_M * stride_om + offset_N * stride_on
     tl.store(out_ptr + out_range, out.to(out_ptr.dtype.element_ty), mask=mask_M & mask_N)
@@ -50,21 +48,6 @@ def triton_matmul_func(a:torch.Tensor, b:torch.Tensor):
                         out.stride(0), out.stride(1))
     return out
 
-def do_bench_matmul(fn, M: int, K: int, N: int, elem_bytes: int, peak_gbps: float, peak_tflops: float):
-    ms, min_ms, max_ms = triton.testing.do_bench(
-        fn, warmup=25, rep=100, quantiles=[0.5, 0.2, 0.8]
-    )
-    flops = 2 * M * K * N
-    total_bytes = (M * K + K * N + M * N) * elem_bytes
-    tflops = flops / (ms * 1e9)
-    gbps = total_bytes / (ms * 1e6)
-
-    t_compute_ms = flops / (peak_tflops * 1e9)
-    t_mem_ms = total_bytes / (peak_gbps * 1e6)
-    regime = "compute" if t_compute_ms >= t_mem_ms else "bw"
-    pct_roofline = (max(t_compute_ms, t_mem_ms) / ms) * 100.0
-    return ms, tflops, gbps, pct_roofline, regime
-
 if __name__ == "__main__":
     M, K, N = 1024, 4096, 1024
     a = torch.randn((M, K), device="cuda", dtype=torch.float32)
@@ -74,23 +57,32 @@ if __name__ == "__main__":
     print((triton_out - torch_out).abs().max())
 
     gpu_info = get_gpu_mem_specs()
+    peak_tflops_map = gpu_info["peak_tflops"]
     shapes = [(1, 2048, 6144), (16, 2048, 6144), (512, 2048, 6144), (2048, 2048, 2048), (4096, 4096, 4096)]
     dtypes = [torch.float32, torch.float16, torch.bfloat16]
-    header = f"{'Shape':<18} | {'Kernel':<15} | {'ms':>8} | {'TFLOPS':>8} | {'GB/s':>8} | {'Roof %':>7} | {'Regime':<7}"
+    header = f"{'Shape':<18} | {'Kernel':<15} | {'ms':>8} | {'TFLOPS':>8} | {'GB/s':>8} | {'Roof %':>7} | {'% Torch':>7} | {'Regime':<7}"
     sep = "-" * len(header)
     for dtype in dtypes:
-        print(f"\n=== {dtype} (Peak: {PEAK_TFLOPS[dtype]} TFLOPS, {gpu_info['peak_bw_gbps']:.1f} GB/s) ===")
+        peak_tflops = peak_tflops_map[dtype]
+        print(f"\n=== {dtype} ({gpu_info['name']}, Peak: {peak_tflops} TFLOPS, {gpu_info['peak_bw_gbps']:.1f} GB/s, L2: {gpu_info['l2_mb']:.1f} MB) ===")
         print(header)
         print(sep)
         for shape in shapes:
             M, K, N = shape
             a = torch.randn((M, K), device="cuda", dtype=dtype)
             b = torch.randn((K, N), device="cuda", dtype=dtype)
+            flops = 2 * M * K * N
+            total_bytes = (M * K + K * N + M * N) * a.element_size()
+            rows = []
             for name, fn in [
                 ("naive.matmul", lambda: ref_matmul(a, b)),
                 ("torch.matmul", lambda: torch.matmul(a, b)),
                 ("triton_matmul", lambda: triton_matmul_func(a, b)),
             ]:
-                ms, tflops, gbps, pct_roofline, regime = do_bench_matmul(fn, M, K, N, a.element_size(), gpu_info["peak_bw_gbps"], PEAK_TFLOPS[dtype])
-                print(f"{str(shape):<18} | {name:<15} | {ms:8.4f} | {tflops:8.4f} | {gbps:8.2f} | {pct_roofline:6.1f}% | {regime:<7}")
+                ms, tflops, gbps, pct_roofline, regime = do_bench_gemm(fn, flops, total_bytes, gpu_info["peak_bw_gbps"], peak_tflops)
+                rows.append((name, ms, tflops, gbps, pct_roofline, regime))
+            torch_ms = next(r[1] for r in rows if r[0] == "torch.matmul")
+            for name, ms, tflops, gbps, pct_roofline, regime in rows:
+                pct_torch = (torch_ms / ms) * 100.0
+                print(f"{str(shape):<18} | {name:<15} | {ms:8.4f} | {tflops:8.4f} | {gbps:8.2f} | {pct_roofline:6.1f}% | {pct_torch:6.1f}% | {regime:<7}")
             print(sep)

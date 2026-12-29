@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kernel Benchmark Visualizer — Mission Inference</title>
+<style>
+  :root {
+    --bg: #090d16;
+    --surface: #111827;
+    --surface-2: #161f33;
+    --border: #1f2937;
+    --border-hi: #334155;
+    --text: #e5e7eb;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --accent: #38bdf8;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --violet: #a78bfa;
+    --pink: #f472b6;
+    --cyan: #22d3ee;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.45;
+    min-height: 100vh;
+    padding: 20px 24px 60px;
+  }
+  .container { max-width: 1440px; margin: 0 auto; }
+
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+  }
+  .title-block h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
+  .badge-gpu {
+    font-family: var(--mono); font-size: 12px; font-weight: 600;
+    background: rgba(56,189,248,0.12); color: var(--accent);
+    border: 1px solid rgba(56,189,248,0.3); padding: 2px 8px; border-radius: 999px;
+  }
+  .subtitle { font-size: 12.5px; color: var(--muted); font-family: var(--mono); margin-top: 4px; }
+
+  .file-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border-hi);
+    padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 500;
+    cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--accent); color: #fff; }
+  .btn.active { background: rgba(56,189,248,0.15); border-color: var(--accent); color: var(--accent); }
+  .btn-clear { border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+  .btn-clear:hover { border-color: var(--red); color: #fff; }
+  input[type=file] { display: none; }
+
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; margin-bottom: 20px;
+  }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+  }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .kpi-val { font-family: var(--mono); font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .kpi-sub { font-family: var(--mono); font-size: 11.5px; color: var(--dim); margin-top: 3px; }
+
+  .toolbar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 12px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 14px;
+  }
+  .tabs, .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .tab {
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    padding: 6px 12px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer;
+    font-family: var(--mono); transition: all .15s;
+  }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .tab.active { background: rgba(56,189,248,0.14); color: var(--accent); border-color: rgba(56,189,248,0.35); }
+  .pill {
+    background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+    padding: 4px 10px; border-radius: 6px; font-size: 12px; font-family: var(--mono); cursor: pointer;
+  }
+  .pill.active { background: rgba(16,185,129,0.14); color: var(--green); border-color: rgba(16,185,129,0.4); }
+  .toggle-label { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px; margin-bottom: 18px;
+  }
+  .card-header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 14px;
+  }
+  .card-title { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .card-sub { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .legend-item {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-family: var(--mono);
+    color: var(--text); cursor: pointer; padding: 3px 7px; border-radius: 5px;
+    border: 1px solid transparent; user-select: none; transition: opacity .15s;
+  }
+  .legend-item.off { opacity: 0.35; text-decoration: line-through; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  .chart-wrap { width: 100%; overflow-x: auto; position: relative; }
+  svg.chart { display: block; width: 100%; height: auto; }
+
+  .two-col { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; }
+  @media (max-width: 1080px) { .two-col { grid-template-columns: 1fr; } }
+
+  .overview-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px;
+  }
+  .ov-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; cursor: pointer; transition: border-color .15s, transform .15s;
+  }
+  .ov-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .ov-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .ov-name { font-family: var(--mono); font-size: 15px; font-weight: 700; color: #fff; }
+  .ov-tag { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border-radius: 999px; }
+  .bar-row { display: grid; grid-template-columns: 120px 1fr 78px; gap: 8px; align-items: center; margin: 6px 0; font-family: var(--mono); font-size: 11.5px; }
+  .bar-track { height: 9px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; border-radius: 999px; }
+
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12.5px; }
+  th {
+    text-align: left; padding: 9px 10px; color: var(--muted); font-size: 11px;
+    text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border-hi);
+    cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  th:hover { color: var(--accent); }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tr:hover td { background: rgba(255,255,255,0.025); }
+  tr.row-triton td:nth-child(2) { color: #6ee7b7; font-weight: 600; }
+  tr.row-torch td:nth-child(2) { color: #7dd3fc; font-weight: 600; }
+  tr.row-naive td:nth-child(2) { color: var(--dim); }
+  .num { text-align: right; }
+
+  .pill-good { background: rgba(16,185,129,0.14); color: #34d399; padding: 2px 7px; border-radius: 5px; font-weight: 600; }
+  .pill-mid  { background: rgba(245,158,11,0.14); color: #fbbf24; padding: 2px 7px; border-radius: 5px; font-weight: 600; }
+  .pill-bad  { background: rgba(239,68,68,0.14); color: #f87171; padding: 2px 7px; border-radius: 5px; font-weight: 600; }
+  .pill-bw   { background: rgba(56,189,248,0.12); color: #7dd3fc; padding: 2px 7px; border-radius: 5px; }
+  .pill-cmp  { background: rgba(167,139,250,0.15); color: #c4b5fd; padding: 2px 7px; border-radius: 5px; }
+  .delta-pos { color: #34d399; font-weight: 600; }
+  .delta-neg { color: #f87171; font-weight: 600; }
+
+  #tooltip {
+    position: fixed; pointer-events: none; z-index: 9999; display: none;
+    background: rgba(15,23,42,0.96); border: 1px solid var(--border-hi);
+    border-radius: 8px; padding: 10px 12px; font-family: var(--mono); font-size: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5); min-width: 210px;
+  }
+  .tt-title { font-weight: 700; color: #fff; margin-bottom: 5px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+  .tt-row { display: flex; justify-content: space-between; gap: 16px; margin: 2px 0; color: var(--muted); }
+  .tt-row b { color: var(--text); }
+
+  .banner-compare {
+    background: rgba(167,139,250,0.1); border: 1px solid rgba(167,139,250,0.35);
+    border-radius: 8px; padding: 9px 14px; margin-bottom: 16px; font-size: 12.5px;
+    font-family: var(--mono); display: none; justify-content: space-between; align-items: center;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="title-block">
+      <h1>Kernel Benchmark Visualizer <span class="badge-gpu" id="gpuBadge">NVIDIA L4</span></h1>
+      <div class="subtitle" id="gpuSubtitle">Loading telemetry...</div>
+    </div>
+    <div class="file-controls">
+      <label class="btn" title="Load a new run_bm.sh output file">
+        Load Primary .txt
+        <input type="file" id="filePrimary" accept=".txt,.log" />
+      </label>
+      <label class="btn" title="Load a second .txt file to diff speedups side-by-side">
+        Compare vs .txt (B)
+        <input type="file" id="fileCompare" accept=".txt,.log" />
+      </label>
+      <button class="btn btn-clear" id="btnClearCompare" style="display:none">Clear Compare</button>
+    </div>
+  </header>
+
+  <div class="banner-compare" id="compareBanner">
+    <span id="compareBannerText"></span>
+    <span style="color:var(--muted)">Positive delta = Run B faster than Run A</span>
+  </div>
+
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <div class="toolbar">
+    <div class="tabs" id="kernelTabs"></div>
+    <div class="pills">
+      <span style="font-size:11.5px;color:var(--dim);margin-right:2px;">DTYPE:</span>
+      <div id="dtypePills" class="pills"></div>
+      <span style="font-size:11.5px;color:var(--dim);margin:0 2px 0 10px;">METRIC:</span>
+      <div id="metricPills" class="pills"></div>
+      <label class="toggle-label" style="margin-left:10px;">
+        <input type="checkbox" id="toggleNaive" /> Show naive
+      </label>
+    </div>
+  </div>
+
+  <div id="mainContent"></div>
+</div>
+
+<div id="tooltip"></div>
+
+<script type="text/plain" id="default-data">
+name, clocks.current.graphics [MHz], clocks.max.graphics [MHz], power.draw [W], power.limit [W]
+NVIDIA L4, 270 MHz, 2040 MHz, 25.69 W, 72.00 W
+================ vector_add ================
+--------------------------------------------------------------------------------------------------------------------------------
+torch.float16
+1048576        | naive.vec_add   |   0.0338 |   186.18 |   62.1%
+1048576        | torch.vec_add   |   0.0338 |   186.18 |   62.1%
+1048576        | triton_vec_add  |   0.0358 |   175.54 |   58.5%
+----------------------------------------------------------------
+16777216       | naive.vec_add   |   0.4454 |   225.99 |   75.3%
+16777216       | torch.vec_add   |   0.4444 |   226.51 |   75.5%
+16777216       | triton_vec_add  |   0.4444 |   226.51 |   75.5%
+----------------------------------------------------------------
+67108864       | naive.vec_add   |   1.7306 |   232.67 |   77.5%
+67108864       | torch.vec_add   |   1.7347 |   232.12 |   77.4%
+67108864       | triton_vec_add  |   1.7449 |   230.76 |   76.9%
+----------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------
+torch.float32
+1048576        | naive.vec_add   |   0.0676 |   186.18 |   62.1%
+1048576        | torch.vec_add   |   0.0666 |   189.05 |   63.0%
+1048576        | triton_vec_add  |   0.0707 |   178.09 |   59.4%
+----------------------------------------------------------------
+16777216       | naive.vec_add   |   0.8765 |   229.68 |   76.5%
+16777216       | torch.vec_add   |   0.8776 |   229.41 |   76.5%
+16777216       | triton_vec_add  |   0.8694 |   231.58 |   77.2%
+----------------------------------------------------------------
+67108864       | naive.vec_add   |   3.4836 |   231.17 |   77.0%
+67108864       | torch.vec_add   |   3.4806 |   231.37 |   77.1%
+67108864       | triton_vec_add  |   3.4529 |   233.22 |   77.7%
+----------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------
+torch.bfloat16
+1048576        | naive.vec_add   |   0.0338 |   186.18 |   62.1%
+1048576        | torch.vec_add   |   0.0338 |   186.18 |   62.1%
+1048576        | triton_vec_add  |   0.0410 |   153.60 |   51.2%
+----------------------------------------------------------------
+16777216       | naive.vec_add   |   0.4434 |   227.03 |   75.7%
+16777216       | torch.vec_add   |   0.4454 |   225.99 |   75.3%
+16777216       | triton_vec_add  |   0.4465 |   225.47 |   75.1%
+----------------------------------------------------------------
+67108864       | naive.vec_add   |   1.7326 |   232.40 |   77.5%
+67108864       | torch.vec_add   |   1.7316 |   232.53 |   77.5%
+67108864       | triton_vec_add  |   1.7480 |   230.36 |   76.8%
+----------------------------------------------------------------
+================ softmax ================
+--------------------------------------------------------------------------------------------------------------------------------
+torch.float32
+----------------------------------------------------------------
+NUM WARPS:  2
+----------------------------------------------------------------
+4096 2048
+(4096, 2048)   | naive.softmax   |   0.7864 |    85.33 |   28.4%
+(4096, 2048)   | torch.softmax   |   0.3031 |   221.41 |   73.8%
+(4096, 2048)   | triton_softmax  |   0.2888 |   232.40 |   77.5%
+----------------------------------------------------------------
+4096 2304
+(4096, 2304)   | naive.softmax   |   1.0066 |    75.00 |   25.0%
+(4096, 2304)   | torch.softmax   |   0.3185 |   237.07 |   79.0%
+(4096, 2304)   | triton_softmax  |   0.3195 |   236.31 |   78.8%
+----------------------------------------------------------------
+4096 4096
+(4096, 4096)   | naive.softmax   |   2.1581 |    62.19 |   20.7%
+(4096, 4096)   | torch.softmax   |   0.5704 |   235.32 |   78.4%
+(4096, 4096)   | triton_softmax  |   0.5745 |   233.64 |   77.9%
+----------------------------------------------------------------
+4096 5120
+(4096, 5120)   | naive.softmax   |   2.7750 |    60.46 |   20.1%
+(4096, 5120)   | torch.softmax   |   0.7188 |   233.39 |   77.8%
+(4096, 5120)   | triton_softmax  |   0.7168 |   234.06 |   78.0%
+----------------------------------------------------------------
+4096 8192
+(4096, 8192)   | naive.softmax   |   4.4923 |    59.75 |   19.9%
+(4096, 8192)   | torch.softmax   |   1.1474 |   233.95 |   78.0%
+(4096, 8192)   | triton_softmax  |   1.1469 |   234.06 |   78.0%
+----------------------------------------------------------------
+----------------------------------------------------------------
+NUM WARPS:  4
+----------------------------------------------------------------
+4096 2048
+(4096, 2048)   | naive.softmax   |   0.7905 |    84.89 |   28.3%
+(4096, 2048)   | torch.softmax   |   0.3031 |   221.41 |   73.8%
+(4096, 2048)   | triton_softmax  |   0.2867 |   234.06 |   78.0%
+----------------------------------------------------------------
+4096 2304
+(4096, 2304)   | naive.softmax   |   0.9994 |    75.54 |   25.2%
+(4096, 2304)   | torch.softmax   |   0.3195 |   236.31 |   78.8%
+(4096, 2304)   | triton_softmax  |   0.3205 |   235.55 |   78.5%
+----------------------------------------------------------------
+4096 4096
+(4096, 4096)   | naive.softmax   |   2.1601 |    62.13 |   20.7%
+(4096, 4096)   | torch.softmax   |   0.5760 |   233.02 |   77.7%
+(4096, 4096)   | triton_softmax  |   0.5786 |   231.99 |   77.3%
+----------------------------------------------------------------
+4096 5120
+(4096, 5120)   | naive.softmax   |   2.7720 |    60.52 |   20.2%
+(4096, 5120)   | torch.softmax   |   0.7178 |   233.72 |   77.9%
+(4096, 5120)   | triton_softmax  |   0.7148 |   234.73 |   78.2%
+----------------------------------------------------------------
+4096 8192
+(4096, 8192)   | naive.softmax   |   4.4902 |    59.78 |   19.9%
+(4096, 8192)   | torch.softmax   |   1.1433 |   234.79 |   78.3%
+(4096, 8192)   | triton_softmax  |   1.1571 |   231.99 |   77.3%
+----------------------------------------------------------------
+----------------------------------------------------------------
+NUM WARPS:  8
+----------------------------------------------------------------
+4096 2048
+(4096, 2048)   | naive.softmax   |   0.7854 |    85.44 |   28.5%
+(4096, 2048)   | torch.softmax   |   0.3011 |   222.91 |   74.3%
+(4096, 2048)   | triton_softmax  |   0.2836 |   236.59 |   78.9%
+----------------------------------------------------------------
+4096 2304
+(4096, 2304)   | naive.softmax   |   0.9984 |    75.62 |   25.2%
+(4096, 2304)   | torch.softmax   |   0.3164 |   238.60 |   79.5%
+(4096, 2304)   | triton_softmax  |   0.3174 |   237.83 |   79.3%
+----------------------------------------------------------------
+4096 4096
+(4096, 4096)   | naive.softmax   |   2.1576 |    62.21 |   20.7%
+(4096, 4096)   | torch.softmax   |   0.5724 |   234.48 |   78.1%
+(4096, 4096)   | triton_softmax  |   0.5683 |   236.17 |   78.7%
+----------------------------------------------------------------
+4096 5120
+(4096, 5120)   | naive.softmax   |   2.7771 |    60.41 |   20.1%
+(4096, 5120)   | torch.softmax   |   0.7148 |   234.73 |   78.2%
+(4096, 5120)   | triton_softmax  |   0.7158 |   234.39 |   78.1%
+----------------------------------------------------------------
+4096 8192
+(4096, 8192)   | naive.softmax   |   4.4892 |    59.80 |   19.9%
+(4096, 8192)   | torch.softmax   |   1.1530 |   232.81 |   77.6%
+(4096, 8192)   | triton_softmax  |   1.1592 |   231.58 |   77.2%
+----------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------
+torch.float16
+----------------------------------------------------------------
+NUM WARPS:  2
+----------------------------------------------------------------
+4096 2048
+(4096, 2048)   | naive.softmax   |   0.9247 |    36.29 |   12.1%
+(4096, 2048)   | torch.softmax   |   0.1587 |   211.41 |   70.5%
+(4096, 2048)   | triton_softmax  |   0.1413 |   237.45 |   79.1%
+----------------------------------------------------------------
+4096 2304
+(4096, 2304)   | naive.softmax   |   1.1940 |    31.62 |   10.5%
+(4096, 2304)   | torch.softmax   |   0.2109 |   178.95 |   59.6%
+(4096, 2304)   | triton_softmax  |   0.1577 |   239.38 |   79.8%
+----------------------------------------------------------------
+4096 4096
+(4096, 4096)   | naive.softmax   |   2.9332 |    22.88 |    7.6%
+(4096, 4096)   | torch.softmax   |   0.3031 |   221.41 |   73.8%
+(4096, 4096)   | triton_softmax  |   0.2816 |   238.31 |   79.4%
+----------------------------------------------------------------
+4096 5120
+(4096, 5120)   | naive.softmax   |   3.8164 |    21.98 |    7.3%
+(4096, 5120)   | torch.softmax   |   0.3738 |   224.44 |   74.8%
+(4096, 5120)   | triton_softmax  |   0.3543 |   236.76 |   78.9%
+----------------------------------------------------------------
+4096 8192
+(4096, 8192)   | naive.softmax   |   6.2259 |    21.56 |    7.2%
+(4096, 8192)   | torch.softmax   |   0.5949 |   225.60 |   75.2%
+(4096, 8192)   | triton_softmax  |   0.5775 |   232.40 |   77.5%
+----------------------------------------------------------------
+----------------------------------------------------------------
+NUM WARPS:  4
+----------------------------------------------------------------
+4096 2048
+(4096, 2048)   | naive.softmax   |   0.9206 |    36.45 |   12.1%
+(4096, 2048)   | torch.softmax   |   0.1577 |   212.78 |   70.9%
+(4096, 2048)   | triton_softmax  |   0.1393 |   240.94 |   80.3%
+----------------------------------------------------------------
+4096 2304
+(4096, 2304)   | naive.softmax   |   1.1858 |    31.83 |   10.6%
+(4096, 2304)   | torch.softmax   |   0.2109 |   178.95 |   59.6%
+(4096, 2304)   | triton_softmax  |   0.1587 |   237.83 |   79.3%
+----------------------------------------------------------------
+4096 4096
+(4096, 4096)   | naive.softmax   |   2.9266 |    22.93 |    7.6%
+(4096, 4096)   | torch.softmax   |   0.3031 |   221.41 |   73.8%
+(4096, 4096)   | triton_softmax  |   0.2796 |   240.06 |   80.0%
+----------------------------------------------------------------
+4096 5120
+(4096, 5120)   | naive.softmax   |   3.8170 |    21.98 |    7.3%
+(4096, 5120)   | torch.softmax   |   0.3758 |   223.22 |   74.4%
+(4096, 5120)   | triton_softmax  |   0.3594 |   233.39 |   77.8%
+----------------------------------------------------------------
+4096 8192
+(4096, 8192)   | naive.softmax   |   6.2147 |    21.60 |    7.2%
+(4096, 8192)   | torch.softmax   |   0.5919 |   226.77 |   75.6%
+(4096, 8192)   | triton_softmax  |   0.5745 |   233.64 |   77.9%
+----------------------------------------------------------------
+----------------------------------------------------------------
+NUM WARPS:  8
+----------------------------------------------------------------
+4096 2048
+(4096, 2048)   | naive.softmax   |   0.9293 |    36.11 |   12.0%
+(4096, 2048)   | torch.softmax   |   0.1659 |   202.27 |   67.4%
+(4096, 2048)   | triton_softmax  |   0.1464 |   229.15 |   76.4%
+----------------------------------------------------------------
+4096 2304
+(4096, 2304)   | naive.softmax   |   1.2052 |    31.32 |   10.4%
+(4096, 2304)   | torch.softmax   |   0.2161 |   174.71 |   58.2%
+(4096, 2304)   | triton_softmax  |   0.1628 |   231.85 |   77.3%
+----------------------------------------------------------------
+4096 4096
+(4096, 4096)   | naive.softmax   |   2.9379 |    22.84 |    7.6%
+(4096, 4096)   | torch.softmax   |   0.3072 |   218.45 |   72.8%
+(4096, 4096)   | triton_softmax  |   0.2877 |   233.22 |   77.7%
+----------------------------------------------------------------
+4096 5120
+(4096, 5120)   | naive.softmax   |   3.8154 |    21.99 |    7.3%
+(4096, 5120)   | torch.softmax   |   0.3758 |   223.22 |   74.4%
+(4096, 5120)   | triton_softmax  |   0.3574 |   234.73 |   78.2%
+----------------------------------------------------------------
+4096 8192
+(4096, 8192)   | naive.softmax   |   6.2259 |    21.56 |    7.2%
+(4096, 8192)   | torch.softmax   |   0.5878 |   228.35 |   76.1%
+(4096, 8192)   | triton_softmax  |   0.5724 |   234.48 |   78.1%
+----------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------
+torch.bfloat16
+----------------------------------------------------------------
+NUM WARPS:  2
+----------------------------------------------------------------
+4096 2048
+(4096, 2048)   | naive.softmax   |   0.9205 |    36.45 |   12.1%
+(4096, 2048)   | torch.softmax   |   0.1638 |   204.80 |   68.3%
+(4096, 2048)   | triton_softmax  |   0.1444 |   232.40 |   77.5%
+----------------------------------------------------------------
+4096 2304
+(4096, 2304)   | naive.softmax   |   1.1991 |    31.48 |   10.5%
+(4096, 2304)   | torch.softmax   |   0.2140 |   176.38 |   58.8%
+(4096, 2304)   | triton_softmax  |   0.1618 |   233.32 |   77.8%
+----------------------------------------------------------------
+4096 4096
+(4096, 4096)   | naive.softmax   |   2.9225 |    22.96 |    7.7%
+(4096, 4096)   | torch.softmax   |   0.3072 |   218.45 |   72.8%
+(4096, 4096)   | triton_softmax  |   0.2857 |   234.90 |   78.3%
+----------------------------------------------------------------
+4096 5120
+(4096, 5120)   | naive.softmax   |   3.8139 |    21.99 |    7.3%
+(4096, 5120)   | torch.softmax   |   0.3768 |   222.61 |   74.2%
+(4096, 5120)   | triton_softmax  |   0.3584 |   234.06 |   78.0%
+----------------------------------------------------------------
+4096 8192
+(4096, 8192)   | naive.softmax   |   6.2147 |    21.60 |    7.2%
+(4096, 8192)   | torch.softmax   |   0.5878 |   228.35 |   76.1%
+(4096, 8192)   | triton_softmax  |   0.5765 |   232.81 |   77.6%
+----------------------------------------------------------------
+----------------------------------------------------------------
+NUM WARPS:  4
+----------------------------------------------------------------
+4096 2048
+(4096, 2048)   | naive.softmax   |   0.9328 |    35.97 |   12.0%
+(4096, 2048)   | torch.softmax   |   0.1628 |   206.09 |   68.7%
+(4096, 2048)   | triton_softmax  |   0.1434 |   234.06 |   78.0%
+----------------------------------------------------------------
+4096 2304
+(4096, 2304)   | naive.softmax   |   1.1899 |    31.72 |   10.6%
+(4096, 2304)   | torch.softmax   |   0.2161 |   174.71 |   58.2%
+(4096, 2304)   | triton_softmax  |   0.1597 |   236.31 |   78.8%
+----------------------------------------------------------------
+4096 4096
+(4096, 4096)   | naive.softmax   |   2.9338 |    22.87 |    7.6%
+(4096, 4096)   | torch.softmax   |   0.3072 |   218.45 |   72.8%
+(4096, 4096)   | triton_softmax  |   0.2826 |   237.45 |   79.1%
+----------------------------------------------------------------
+4096 5120
+(4096, 5120)   | naive.softmax   |   3.8118 |    22.01 |    7.3%
+(4096, 5120)   | torch.softmax   |   0.3727 |   225.05 |   75.0%
+(4096, 5120)   | triton_softmax  |   0.3574 |   234.73 |   78.2%
+----------------------------------------------------------------
+4096 8192
+(4096, 8192)   | naive.softmax   |   6.2085 |    21.62 |    7.2%
+(4096, 8192)   | torch.softmax   |   0.5837 |   229.95 |   76.6%
+(4096, 8192)   | triton_softmax  |   0.5683 |   236.17 |   78.7%
+----------------------------------------------------------------
+----------------------------------------------------------------
+NUM WARPS:  8
+----------------------------------------------------------------
+4096 2048
+(4096, 2048)   | naive.softmax   |   0.9124 |    36.78 |   12.3%
+(4096, 2048)   | torch.softmax   |   0.1597 |   210.05 |   70.0%
+(4096, 2048)   | triton_softmax  |   0.1423 |   235.74 |   78.6%
+----------------------------------------------------------------
+4096 2304
+(4096, 2304)   | naive.softmax   |   1.1924 |    31.66 |   10.6%
+(4096, 2304)   | torch.softmax   |   0.2161 |   174.71 |   58.2%
+(4096, 2304)   | triton_softmax  |   0.1618 |   233.32 |   77.8%
+----------------------------------------------------------------
+4096 4096
+(4096, 4096)   | naive.softmax   |   2.9297 |    22.91 |    7.6%
+(4096, 4096)   | torch.softmax   |   0.3021 |   222.16 |   74.0%
+(4096, 4096)   | triton_softmax  |   0.2826 |   237.45 |   79.1%
+----------------------------------------------------------------
+4096 5120
+(4096, 5120)   | naive.softmax   |   3.8211 |    21.95 |    7.3%
+(4096, 5120)   | torch.softmax   |   0.3727 |   225.05 |   75.0%
+(4096, 5120)   | triton_softmax  |   0.3564 |   235.40 |   78.5%
+----------------------------------------------------------------
+4096 8192
+(4096, 8192)   | naive.softmax   |   6.2116 |    21.61 |    7.2%
+(4096, 8192)   | torch.softmax   |   0.5837 |   229.95 |   76.6%
+(4096, 8192)   | triton_softmax  |   0.5724 |   234.48 |   78.1%
+----------------------------------------------------------------
+================ rms_norm ================
+(1, 64)
+tensor(0., device='cuda:0', dtype=torch.float16)
+(33, 768)
+tensor(0.0005, device='cuda:0', dtype=torch.float16)
+(512, 2048)
+tensor(0.0020, device='cuda:0', dtype=torch.float16)
+(2048, 2304)
+tensor(0.0020, device='cuda:0', dtype=torch.float16)
+(4096, 4096)
+tensor(0.0039, device='cuda:0', dtype=torch.float16)
+(128, 5120)
+tensor(0.0020, device='cuda:0', dtype=torch.float16)
+(1, 64)
+tensor(0., device='cuda:0')
+(33, 768)
+tensor(9.5367e-07, device='cuda:0')
+(512, 2048)
+tensor(1.4305e-06, device='cuda:0')
+(2048, 2304)
+tensor(1.9073e-06, device='cuda:0')
+(4096, 4096)
+tensor(1.9073e-06, device='cuda:0')
+(128, 5120)
+tensor(1.4305e-06, device='cuda:0')
+(1, 64)
+tensor(0., device='cuda:0', dtype=torch.bfloat16)
+(33, 768)
+tensor(0., device='cuda:0', dtype=torch.bfloat16)
+(512, 2048)
+tensor(0.0078, device='cuda:0', dtype=torch.bfloat16)
+(2048, 2304)
+tensor(0.0039, device='cuda:0', dtype=torch.bfloat16)
+(4096, 4096)
+tensor(0.0156, device='cuda:0', dtype=torch.bfloat16)
+(128, 5120)
+tensor(0.0078, device='cuda:0', dtype=torch.bfloat16)
+
+=== torch.float16 (NVIDIA L4, Peak: 300.0 GB/s) ===
+Shape          | Kernel                 |       ms |     GB/s |  Peak %
+-----------------------------------------------------------------------
+(1, 2048)      | naive.rms_norm         |   0.0215 |     0.57 |    0.2%
+(1, 2048)      | torch.rms_norm         |   0.0082 |     1.50 |    0.5%
+(1, 2048)      | triton_rms_norm(w=2)   |   0.0061 |     2.00 |    0.7%
+(1, 2048)      | triton_rms_norm(w=4)   |   0.0051 |     2.40 |    0.8%
+(1, 2048)      | triton_rms_norm(w=8)   |   0.0051 |     2.40 |    0.8%
+(1, 2048)      | triton_rms_norm(w=16)  |   0.0061 |     2.00 |    0.7%
+-----------------------------------------------------------------------
+(1, 2304)      | naive.rms_norm         |   0.0220 |     0.63 |    0.2%
+(1, 2304)      | torch.rms_norm         |   0.0092 |     1.50 |    0.5%
+(1, 2304)      | triton_rms_norm(w=2)   |   0.0072 |     1.93 |    0.6%
+(1, 2304)      | triton_rms_norm(w=4)   |   0.0072 |     1.93 |    0.6%
+(1, 2304)      | triton_rms_norm(w=8)   |   0.0061 |     2.25 |    0.7%
+(1, 2304)      | triton_rms_norm(w=16)  |   0.0061 |     2.25 |    0.7%
+-----------------------------------------------------------------------
+(1, 4096)      | naive.rms_norm         |   0.0225 |     1.09 |    0.4%
+(1, 4096)      | torch.rms_norm         |   0.0113 |     2.18 |    0.7%
+(1, 4096)      | triton_rms_norm(w=2)   |   0.0082 |     3.00 |    1.0%
+(1, 4096)      | triton_rms_norm(w=4)   |   0.0072 |     3.43 |    1.1%
+(1, 4096)      | triton_rms_norm(w=8)   |   0.0061 |     4.00 |    1.3%
+(1, 4096)      | triton_rms_norm(w=16)  |   0.0061 |     4.00 |    1.3%
+-----------------------------------------------------------------------
+(16, 2048)     | naive.rms_norm         |   0.0256 |     5.28 |    1.8%
+(16, 2048)     | torch.rms_norm         |   0.0092 |    14.67 |    4.9%
+(16, 2048)     | triton_rms_norm(w=2)   |   0.0061 |    22.00 |    7.3%
+(16, 2048)     | triton_rms_norm(w=4)   |   0.0061 |    22.00 |    7.3%
+(16, 2048)     | triton_rms_norm(w=8)   |   0.0072 |    18.86 |    6.3%
+(16, 2048)     | triton_rms_norm(w=16)  |   0.0061 |    22.00 |    7.3%
+-----------------------------------------------------------------------
+(16, 2304)     | naive.rms_norm         |   0.0266 |     5.71 |    1.9%
+(16, 2304)     | torch.rms_norm         |   0.0082 |    18.56 |    6.2%
+(16, 2304)     | triton_rms_norm(w=2)   |   0.0082 |    18.56 |    6.2%
+(16, 2304)     | triton_rms_norm(w=4)   |   0.0072 |    21.21 |    7.1%
+(16, 2304)     | triton_rms_norm(w=8)   |   0.0072 |    21.21 |    7.1%
+(16, 2304)     | triton_rms_norm(w=16)  |   0.0061 |    24.75 |    8.2%
+-----------------------------------------------------------------------
+(16, 4096)     | naive.rms_norm         |   0.0317 |     8.52 |    2.8%
+(16, 4096)     | torch.rms_norm         |   0.0113 |    24.00 |    8.0%
+(16, 4096)     | triton_rms_norm(w=2)   |   0.0092 |    29.33 |    9.8%
+(16, 4096)     | triton_rms_norm(w=4)   |   0.0072 |    37.71 |   12.6%
+(16, 4096)     | triton_rms_norm(w=8)   |   0.0072 |    37.71 |   12.6%
+(16, 4096)     | triton_rms_norm(w=16)  |   0.0072 |    37.71 |   12.6%
+-----------------------------------------------------------------------
+(512, 2048)    | naive.rms_norm         |   0.0799 |    52.56 |   17.5%
+(512, 2048)    | torch.rms_norm         |   0.0205 |   205.00 |   68.3%
+(512, 2048)    | triton_rms_norm(w=2)   |   0.0205 |   205.00 |   68.3%
+(512, 2048)    | triton_rms_norm(w=4)   |   0.0184 |   227.78 |   75.9%
+(512, 2048)    | triton_rms_norm(w=8)   |   0.0236 |   178.26 |   59.4%
+(512, 2048)    | triton_rms_norm(w=16)  |   0.0215 |   195.24 |   65.1%
+-----------------------------------------------------------------------
+(512, 2304)    | naive.rms_norm         |   0.0850 |    55.57 |   18.5%
+(512, 2304)    | torch.rms_norm         |   0.0225 |   209.66 |   69.9%
+(512, 2304)    | triton_rms_norm(w=2)   |   0.0236 |   200.54 |   66.8%
+(512, 2304)    | triton_rms_norm(w=4)   |   0.0225 |   209.66 |   69.9%
+(512, 2304)    | triton_rms_norm(w=8)   |   0.0225 |   209.66 |   69.9%
+(512, 2304)    | triton_rms_norm(w=16)  |   0.0236 |   200.54 |   66.8%
+-----------------------------------------------------------------------
+(512, 4096)    | naive.rms_norm         |   0.1352 |    62.12 |   20.7%
+(512, 4096)    | torch.rms_norm         |   0.0440 |   190.70 |   63.6%
+(512, 4096)    | triton_rms_norm(w=2)   |   0.0369 |   227.78 |   75.9%
+(512, 4096)    | triton_rms_norm(w=4)   |   0.0348 |   241.18 |   80.4%
+(512, 4096)    | triton_rms_norm(w=8)   |   0.0369 |   227.78 |   75.9%
+(512, 4096)    | triton_rms_norm(w=16)  |   0.0389 |   215.79 |   71.9%
+-----------------------------------------------------------------------
+(2048, 2048)   | naive.rms_norm         |   0.2775 |    60.47 |   20.2%
+(2048, 2048)   | torch.rms_norm         |   0.0778 |   215.63 |   71.9%
+(2048, 2048)   | triton_rms_norm(w=2)   |   0.0707 |   237.51 |   79.2%
+(2048, 2048)   | triton_rms_norm(w=4)   |   0.0717 |   234.11 |   78.0%
+(2048, 2048)   | triton_rms_norm(w=8)   |   0.0707 |   237.51 |   79.2%
+(2048, 2048)   | triton_rms_norm(w=16)  |   0.0707 |   237.51 |   79.2%
+-----------------------------------------------------------------------
+(2048, 2304)   | naive.rms_norm         |   0.3164 |    59.67 |   19.9%
+(2048, 2304)   | torch.rms_norm         |   0.0911 |   207.15 |   69.0%
+(2048, 2304)   | triton_rms_norm(w=2)   |   0.0819 |   230.46 |   76.8%
+(2048, 2304)   | triton_rms_norm(w=4)   |   0.0819 |   230.46 |   76.8%
+(2048, 2304)   | triton_rms_norm(w=8)   |   0.0819 |   230.46 |   76.8%
+(2048, 2304)   | triton_rms_norm(w=16)  |   0.0809 |   233.37 |   77.8%
+-----------------------------------------------------------------------
+(2048, 4096)   | naive.rms_norm         |   1.0015 |    33.51 |   11.2%
+(2048, 4096)   | torch.rms_norm         |   0.1567 |   214.22 |   71.4%
+(2048, 4096)   | triton_rms_norm(w=2)   |   0.1495 |   224.49 |   74.8%
+(2048, 4096)   | triton_rms_norm(w=4)   |   0.1434 |   234.11 |   78.0%
+(2048, 4096)   | triton_rms_norm(w=8)   |   0.1403 |   239.24 |   79.7%
+(2048, 4096)   | triton_rms_norm(w=16)  |   0.1423 |   235.80 |   78.6%
+-----------------------------------------------------------------------
+(8192, 2048)   | naive.rms_norm         |   2.8303 |    23.71 |    7.9%
+(8192, 2048)   | torch.rms_norm         |   0.2898 |   231.59 |   77.2%
+(8192, 2048)   | triton_rms_norm(w=2)   |   0.2898 |   231.59 |   77.2%
+(8192, 2048)   | triton_rms_norm(w=4)   |   0.2836 |   236.61 |   78.9%
+(8192, 2048)   | triton_rms_norm(w=8)   |   0.2847 |   235.76 |   78.6%
+(8192, 2048)   | triton_rms_norm(w=16)  |   0.2857 |   234.91 |   78.3%
+-----------------------------------------------------------------------
+(8192, 2304)   | naive.rms_norm         |   3.2123 |    23.50 |    7.8%
+(8192, 2304)   | torch.rms_norm         |   0.3282 |   230.05 |   76.7%
+(8192, 2304)   | triton_rms_norm(w=2)   |   0.3215 |   234.82 |   78.3%
+(8192, 2304)   | triton_rms_norm(w=4)   |   0.3205 |   235.57 |   78.5%
+(8192, 2304)   | triton_rms_norm(w=8)   |   0.3226 |   234.07 |   78.0%
+(8192, 2304)   | triton_rms_norm(w=16)  |   0.3205 |   235.57 |   78.5%
+-----------------------------------------------------------------------
+(8192, 4096)   | naive.rms_norm         |   5.7375 |    23.39 |    7.8%
+(8192, 4096)   | torch.rms_norm         |   0.5755 |   233.24 |   77.7%
+(8192, 4096)   | triton_rms_norm(w=2)   |   0.5868 |   228.76 |   76.2%
+(8192, 4096)   | triton_rms_norm(w=4)   |   0.5806 |   231.18 |   77.0%
+(8192, 4096)   | triton_rms_norm(w=8)   |   0.5724 |   234.49 |   78.2%
+(8192, 4096)   | triton_rms_norm(w=16)  |   0.5709 |   235.11 |   78.4%
+-----------------------------------------------------------------------
+
+=== torch.float32 (NVIDIA L4, Peak: 300.0 GB/s) ===
+Shape          | Kernel                 |       ms |     GB/s |  Peak %
+-----------------------------------------------------------------------
+(1, 2048)      | naive.rms_norm         |   0.0164 |     1.50 |    0.5%
+(1, 2048)      | torch.rms_norm         |   0.0082 |     3.00 |    1.0%
+(1, 2048)      | triton_rms_norm(w=2)   |   0.0072 |     3.43 |    1.1%
+(1, 2048)      | triton_rms_norm(w=4)   |   0.0062 |     3.96 |    1.3%
+(1, 2048)      | triton_rms_norm(w=8)   |   0.0061 |     4.00 |    1.3%
+(1, 2048)      | triton_rms_norm(w=16)  |   0.0061 |     4.00 |    1.3%
+-----------------------------------------------------------------------
+(1, 2304)      | naive.rms_norm         |   0.0164 |     1.69 |    0.6%
+(1, 2304)      | torch.rms_norm         |   0.0082 |     3.38 |    1.1%
+(1, 2304)      | triton_rms_norm(w=2)   |   0.0092 |     3.00 |    1.0%
+(1, 2304)      | triton_rms_norm(w=4)   |   0.0061 |     4.50 |    1.5%
+(1, 2304)      | triton_rms_norm(w=8)   |   0.0061 |     4.50 |    1.5%
+(1, 2304)      | triton_rms_norm(w=16)  |   0.0061 |     4.50 |    1.5%
+-----------------------------------------------------------------------
+(1, 4096)      | naive.rms_norm         |   0.0174 |     2.82 |    0.9%
+(1, 4096)      | torch.rms_norm         |   0.0102 |     4.80 |    1.6%
+(1, 4096)      | triton_rms_norm(w=2)   |   0.0092 |     5.33 |    1.8%
+(1, 4096)      | triton_rms_norm(w=4)   |   0.0082 |     6.00 |    2.0%
+(1, 4096)      | triton_rms_norm(w=8)   |   0.0061 |     8.00 |    2.7%
+(1, 4096)      | triton_rms_norm(w=16)  |   0.0072 |     6.86 |    2.3%
+-----------------------------------------------------------------------
+(16, 2048)     | naive.rms_norm         |   0.0215 |    12.57 |    4.2%
+(16, 2048)     | torch.rms_norm         |   0.0092 |    29.33 |    9.8%
+(16, 2048)     | triton_rms_norm(w=2)   |   0.0072 |    37.71 |   12.6%
+(16, 2048)     | triton_rms_norm(w=4)   |   0.0082 |    33.00 |   11.0%
+(16, 2048)     | triton_rms_norm(w=8)   |   0.0072 |    37.71 |   12.6%
+(16, 2048)     | triton_rms_norm(w=16)  |   0.0072 |    37.55 |   12.5%
+-----------------------------------------------------------------------
+(16, 2304)     | naive.rms_norm         |   0.0225 |    13.50 |    4.5%
+(16, 2304)     | torch.rms_norm         |   0.0092 |    33.00 |   11.0%
+(16, 2304)     | triton_rms_norm(w=2)   |   0.0092 |    33.00 |   11.0%
+(16, 2304)     | triton_rms_norm(w=4)   |   0.0082 |    37.13 |   12.4%
+(16, 2304)     | triton_rms_norm(w=8)   |   0.0072 |    42.43 |   14.1%
+(16, 2304)     | triton_rms_norm(w=16)  |   0.0082 |    37.13 |   12.4%
+-----------------------------------------------------------------------
+(16, 4096)     | naive.rms_norm         |   0.0276 |    19.56 |    6.5%
+(16, 4096)     | torch.rms_norm         |   0.0113 |    48.00 |   16.0%
+(16, 4096)     | triton_rms_norm(w=2)   |   0.0113 |    48.00 |   16.0%
+(16, 4096)     | triton_rms_norm(w=4)   |   0.0092 |    58.67 |   19.6%
+(16, 4096)     | triton_rms_norm(w=8)   |   0.0082 |    66.00 |   22.0%
+(16, 4096)     | triton_rms_norm(w=16)  |   0.0092 |    58.67 |   19.6%
+-----------------------------------------------------------------------
+(512, 2048)    | naive.rms_norm         |   0.0655 |   128.13 |   42.7%
+(512, 2048)    | torch.rms_norm         |   0.0358 |   234.29 |   78.1%
+(512, 2048)    | triton_rms_norm(w=2)   |   0.0358 |   234.29 |   78.1%
+(512, 2048)    | triton_rms_norm(w=4)   |   0.0338 |   248.48 |   82.8%
+(512, 2048)    | triton_rms_norm(w=8)   |   0.0369 |   227.78 |   75.9%
+(512, 2048)    | triton_rms_norm(w=16)  |   0.0369 |   227.78 |   75.9%
+-----------------------------------------------------------------------
+(512, 2304)    | naive.rms_norm         |   0.0727 |   129.93 |   43.3%
+(512, 2304)    | torch.rms_norm         |   0.0492 |   192.19 |   64.1%
+(512, 2304)    | triton_rms_norm(w=2)   |   0.0461 |   205.00 |   68.3%
+(512, 2304)    | triton_rms_norm(w=4)   |   0.0410 |   230.63 |   76.9%
+(512, 2304)    | triton_rms_norm(w=8)   |   0.0399 |   236.54 |   78.8%
+(512, 2304)    | triton_rms_norm(w=16)  |   0.0420 |   225.00 |   75.0%
+-----------------------------------------------------------------------
+(512, 4096)    | naive.rms_norm         |   0.1229 |   136.67 |   45.5%
+(512, 4096)    | torch.rms_norm         |   0.0850 |   197.59 |   65.9%
+(512, 4096)    | triton_rms_norm(w=2)   |   0.0788 |   212.99 |   71.0%
+(512, 4096)    | triton_rms_norm(w=4)   |   0.0768 |   218.67 |   72.9%
+(512, 4096)    | triton_rms_norm(w=8)   |   0.0748 |   224.66 |   74.9%
+(512, 4096)    | triton_rms_norm(w=16)  |   0.0748 |   224.66 |   74.9%
+-----------------------------------------------------------------------
+(2048, 2048)   | naive.rms_norm         |   0.2273 |   147.64 |   49.2%
+(2048, 2048)   | torch.rms_norm         |   0.1505 |   222.97 |   74.3%
+(2048, 2048)   | triton_rms_norm(w=2)   |   0.1403 |   239.24 |   79.7%
+(2048, 2048)   | triton_rms_norm(w=4)   |   0.1434 |   234.11 |   78.0%
+(2048, 2048)   | triton_rms_norm(w=8)   |   0.1403 |   239.24 |   79.7%
+(2048, 2048)   | triton_rms_norm(w=16)  |   0.1423 |   235.80 |   78.6%
+-----------------------------------------------------------------------
+(2048, 2304)   | naive.rms_norm         |   0.2621 |   144.04 |   48.0%
+(2048, 2304)   | torch.rms_norm         |   0.1690 |   223.47 |   74.5%
+(2048, 2304)   | triton_rms_norm(w=2)   |   0.1638 |   230.46 |   76.8%
+(2048, 2304)   | triton_rms_norm(w=4)   |   0.1608 |   234.86 |   78.3%
+(2048, 2304)   | triton_rms_norm(w=8)   |   0.1592 |   237.13 |   79.0%
+(2048, 2304)   | triton_rms_norm(w=16)  |   0.1587 |   237.89 |   79.3%
+-----------------------------------------------------------------------
+(2048, 4096)   | naive.rms_norm         |   0.7813 |    85.91 |   28.6%
+(2048, 4096)   | torch.rms_norm         |   0.3031 |   221.46 |   73.8%
+(2048, 4096)   | triton_rms_norm(w=2)   |   0.2949 |   227.61 |   75.9%
+(2048, 4096)   | triton_rms_norm(w=4)   |   0.2929 |   229.20 |   76.4%
+(2048, 4096)   | triton_rms_norm(w=8)   |   0.2847 |   235.80 |   78.6%
+(2048, 4096)   | triton_rms_norm(w=16)  |   0.2816 |   238.37 |   79.4%
+-----------------------------------------------------------------------
+(8192, 2048)   | naive.rms_norm         |   1.9702 |    68.13 |   22.7%
+(8192, 2048)   | torch.rms_norm         |   0.5796 |   231.59 |   77.2%
+(8192, 2048)   | triton_rms_norm(w=2)   |   0.5857 |   229.16 |   76.4%
+(8192, 2048)   | triton_rms_norm(w=4)   |   0.5745 |   233.65 |   77.9%
+(8192, 2048)   | triton_rms_norm(w=8)   |   0.5693 |   235.76 |   78.6%
+(8192, 2048)   | triton_rms_norm(w=16)  |   0.5652 |   237.46 |   79.1%
+-----------------------------------------------------------------------
+(8192, 2304)   | naive.rms_norm         |   2.2415 |    67.37 |   22.5%
+(8192, 2304)   | torch.rms_norm         |   0.6513 |   231.86 |   77.3%
+(8192, 2304)   | triton_rms_norm(w=2)   |   0.6461 |   233.70 |   77.9%
+(8192, 2304)   | triton_rms_norm(w=4)   |   0.6482 |   232.96 |   77.6%
+(8192, 2304)   | triton_rms_norm(w=8)   |   0.6410 |   235.57 |   78.5%
+(8192, 2304)   | triton_rms_norm(w=16)  |   0.6390 |   236.32 |   78.8%
+-----------------------------------------------------------------------
+(8192, 4096)   | naive.rms_norm         |   4.0161 |    66.84 |   22.3%
+(8192, 4096)   | torch.rms_norm         |   1.1884 |   225.90 |   75.3%
+(8192, 4096)   | triton_rms_norm(w=2)   |   1.1745 |   228.56 |   76.2%
+(8192, 4096)   | triton_rms_norm(w=4)   |   1.1663 |   230.17 |   76.7%
+(8192, 4096)   | triton_rms_norm(w=8)   |   1.1448 |   234.49 |   78.2%
+(8192, 4096)   | triton_rms_norm(w=16)  |   1.1366 |   236.18 |   78.7%
+-----------------------------------------------------------------------
+
+=== torch.bfloat16 (NVIDIA L4, Peak: 300.0 GB/s) ===
+Shape          | Kernel                 |       ms |     GB/s |  Peak %
+-----------------------------------------------------------------------
+(1, 2048)      | naive.rms_norm         |   0.0225 |     0.55 |    0.2%
+(1, 2048)      | torch.rms_norm         |   0.0082 |     1.50 |    0.5%
+(1, 2048)      | triton_rms_norm(w=2)   |   0.0072 |     1.71 |    0.6%
+(1, 2048)      | triton_rms_norm(w=4)   |   0.0051 |     2.40 |    0.8%
+(1, 2048)      | triton_rms_norm(w=8)   |   0.0061 |     2.00 |    0.7%
+(1, 2048)      | triton_rms_norm(w=16)  |   0.0061 |     2.01 |    0.7%
+-----------------------------------------------------------------------
+(1, 2304)      | naive.rms_norm         |   0.0215 |     0.64 |    0.2%
+(1, 2304)      | torch.rms_norm         |   0.0092 |     1.50 |    0.5%
+(1, 2304)      | triton_rms_norm(w=2)   |   0.0082 |     1.69 |    0.6%
+(1, 2304)      | triton_rms_norm(w=4)   |   0.0061 |     2.25 |    0.7%
+(1, 2304)      | triton_rms_norm(w=8)   |   0.0061 |     2.25 |    0.7%
+(1, 2304)      | triton_rms_norm(w=16)  |   0.0061 |     2.25 |    0.7%
+-----------------------------------------------------------------------
+(1, 4096)      | naive.rms_norm         |   0.0215 |     1.14 |    0.4%
+(1, 4096)      | torch.rms_norm         |   0.0113 |     2.18 |    0.7%
+(1, 4096)      | triton_rms_norm(w=2)   |   0.0082 |     3.00 |    1.0%
+(1, 4096)      | triton_rms_norm(w=4)   |   0.0061 |     4.00 |    1.3%
+(1, 4096)      | triton_rms_norm(w=8)   |   0.0061 |     4.00 |    1.3%
+(1, 4096)      | triton_rms_norm(w=16)  |   0.0061 |     4.00 |    1.3%
+-----------------------------------------------------------------------
+(16, 2048)     | naive.rms_norm         |   0.0256 |     5.28 |    1.8%
+(16, 2048)     | torch.rms_norm         |   0.0082 |    16.50 |    5.5%
+(16, 2048)     | triton_rms_norm(w=2)   |   0.0072 |    18.86 |    6.3%
+(16, 2048)     | triton_rms_norm(w=4)   |   0.0061 |    22.00 |    7.3%
+(16, 2048)     | triton_rms_norm(w=8)   |   0.0061 |    22.00 |    7.3%
+(16, 2048)     | triton_rms_norm(w=16)  |   0.0072 |    18.86 |    6.3%
+-----------------------------------------------------------------------
+(16, 2304)     | naive.rms_norm         |   0.0266 |     5.71 |    1.9%
+(16, 2304)     | torch.rms_norm         |   0.0092 |    16.50 |    5.5%
+(16, 2304)     | triton_rms_norm(w=2)   |   0.0072 |    21.21 |    7.1%
+(16, 2304)     | triton_rms_norm(w=4)   |   0.0072 |    21.21 |    7.1%
+(16, 2304)     | triton_rms_norm(w=8)   |   0.0061 |    24.75 |    8.2%
+(16, 2304)     | triton_rms_norm(w=16)  |   0.0072 |    21.21 |    7.1%
+-----------------------------------------------------------------------
+(16, 4096)     | naive.rms_norm         |   0.0317 |     8.52 |    2.8%
+(16, 4096)     | torch.rms_norm         |   0.0123 |    22.00 |    7.3%
+(16, 4096)     | triton_rms_norm(w=2)   |   0.0082 |    33.00 |   11.0%
+(16, 4096)     | triton_rms_norm(w=4)   |   0.0082 |    33.00 |   11.0%
+(16, 4096)     | triton_rms_norm(w=8)   |   0.0072 |    37.71 |   12.6%
+(16, 4096)     | triton_rms_norm(w=16)  |   0.0072 |    37.38 |   12.5%
+-----------------------------------------------------------------------
+(512, 2048)    | naive.rms_norm         |   0.0799 |    52.56 |   17.5%
+(512, 2048)    | torch.rms_norm         |   0.0205 |   205.00 |   68.3%
+(512, 2048)    | triton_rms_norm(w=2)   |   0.0215 |   195.24 |   65.1%
+(512, 2048)    | triton_rms_norm(w=4)   |   0.0174 |   241.18 |   80.4%
+(512, 2048)    | triton_rms_norm(w=8)   |   0.0225 |   186.36 |   62.1%
+(512, 2048)    | triton_rms_norm(w=16)  |   0.0206 |   204.20 |   68.1%
+-----------------------------------------------------------------------
+(512, 2304)    | naive.rms_norm         |   0.0840 |    56.25 |   18.7%
+(512, 2304)    | torch.rms_norm         |   0.0235 |   200.82 |   66.9%
+(512, 2304)    | triton_rms_norm(w=2)   |   0.0246 |   192.19 |   64.1%
+(512, 2304)    | triton_rms_norm(w=4)   |   0.0225 |   209.66 |   69.9%
+(512, 2304)    | triton_rms_norm(w=8)   |   0.0236 |   200.54 |   66.8%
+(512, 2304)    | triton_rms_norm(w=16)  |   0.0236 |   200.54 |   66.8%
+-----------------------------------------------------------------------
+(512, 4096)    | naive.rms_norm         |   0.1352 |    62.12 |   20.7%
+(512, 4096)    | torch.rms_norm         |   0.0451 |   186.36 |   62.1%
+(512, 4096)    | triton_rms_norm(w=2)   |   0.0369 |   227.78 |   75.9%
+(512, 4096)    | triton_rms_norm(w=4)   |   0.0358 |   234.29 |   78.1%
+(512, 4096)    | triton_rms_norm(w=8)   |   0.0369 |   227.78 |   75.9%
+(512, 4096)    | triton_rms_norm(w=16)  |   0.0389 |   215.79 |   71.9%
+-----------------------------------------------------------------------
+(2048, 2048)   | naive.rms_norm         |   0.2775 |    60.47 |   20.2%
+(2048, 2048)   | torch.rms_norm         |   0.0788 |   212.83 |   70.9%
+(2048, 2048)   | triton_rms_norm(w=2)   |   0.0696 |   241.00 |   80.3%
+(2048, 2048)   | triton_rms_norm(w=4)   |   0.0717 |   234.17 |   78.0%
+(2048, 2048)   | triton_rms_norm(w=8)   |   0.0707 |   237.51 |   79.2%
+(2048, 2048)   | triton_rms_norm(w=16)  |   0.0707 |   237.51 |   79.2%
+-----------------------------------------------------------------------
+(2048, 2304)   | naive.rms_norm         |   0.3164 |    59.67 |   19.9%
+(2048, 2304)   | torch.rms_norm         |   0.0911 |   207.15 |   69.0%
+(2048, 2304)   | triton_rms_norm(w=2)   |   0.0829 |   227.61 |   75.9%
+(2048, 2304)   | triton_rms_norm(w=4)   |   0.0819 |   230.46 |   76.8%
+(2048, 2304)   | triton_rms_norm(w=8)   |   0.0819 |   230.46 |   76.8%
+(2048, 2304)   | triton_rms_norm(w=16)  |   0.0819 |   230.46 |   76.8%
+-----------------------------------------------------------------------
+(2048, 4096)   | naive.rms_norm         |   1.0015 |    33.51 |   11.2%
+(2048, 4096)   | torch.rms_norm         |   0.1567 |   214.22 |   71.4%
+(2048, 4096)   | triton_rms_norm(w=2)   |   0.1495 |   224.49 |   74.8%
+(2048, 4096)   | triton_rms_norm(w=4)   |   0.1464 |   229.20 |   76.4%
+(2048, 4096)   | triton_rms_norm(w=8)   |   0.1403 |   239.24 |   79.7%
+(2048, 4096)   | triton_rms_norm(w=16)  |   0.1413 |   237.51 |   79.2%
+-----------------------------------------------------------------------
+(8192, 2048)   | naive.rms_norm         |   2.8334 |    23.69 |    7.9%
+(8192, 2048)   | torch.rms_norm         |   0.2898 |   231.59 |   77.2%
+(8192, 2048)   | triton_rms_norm(w=2)   |   0.2898 |   231.59 |   77.2%
+(8192, 2048)   | triton_rms_norm(w=4)   |   0.2836 |   236.61 |   78.9%
+(8192, 2048)   | triton_rms_norm(w=8)   |   0.2847 |   235.76 |   78.6%
+(8192, 2048)   | triton_rms_norm(w=16)  |   0.2857 |   234.91 |   78.3%
+-----------------------------------------------------------------------
+(8192, 2304)   | naive.rms_norm         |   3.2113 |    23.51 |    7.8%
+(8192, 2304)   | torch.rms_norm         |   0.3277 |   230.41 |   76.8%
+(8192, 2304)   | triton_rms_norm(w=2)   |   0.3226 |   234.07 |   78.0%
+(8192, 2304)   | triton_rms_norm(w=4)   |   0.3205 |   235.57 |   78.5%
+(8192, 2304)   | triton_rms_norm(w=8)   |   0.3205 |   235.57 |   78.5%
+(8192, 2304)   | triton_rms_norm(w=16)  |   0.3195 |   236.32 |   78.8%
+-----------------------------------------------------------------------
+(8192, 4096)   | naive.rms_norm         |   5.7446 |    23.37 |    7.8%
+(8192, 4096)   | torch.rms_norm         |   0.5755 |   233.24 |   77.7%
+(8192, 4096)   | triton_rms_norm(w=2)   |   0.5868 |   228.76 |   76.2%
+(8192, 4096)   | triton_rms_norm(w=4)   |   0.5786 |   232.00 |   77.3%
+(8192, 4096)   | triton_rms_norm(w=8)   |   0.5724 |   234.49 |   78.2%
+(8192, 4096)   | triton_rms_norm(w=16)  |   0.5714 |   234.91 |   78.3%
+-----------------------------------------------------------------------
+================ silu_mul ================
+
+=== torch.float16 (NVIDIA L4, Peak: 300.0 GB/s) ===
+Shape          | Kernel          |       ms |     GB/s |  Peak %
+----------------------------------------------------------------
+(4096, 2048)   | naive.silu_mul  |   2.3450 |    21.46 |    7.2%
+(4096, 2048)   | torch.silu_mul  |   0.2939 |   171.26 |   57.1%
+(4096, 2048)   | triton_silu_mul |   0.2273 |   221.41 |   73.8%
+----------------------------------------------------------------
+(4096, 2304)   | naive.silu_mul  |   3.0239 |    18.73 |    6.2%
+(4096, 2304)   | torch.silu_mul  |   0.3369 |   168.07 |   56.0%
+(4096, 2304)   | triton_silu_mul |   0.2632 |   215.16 |   71.7%
+----------------------------------------------------------------
+(4096, 4096)   | naive.silu_mul  |   5.9274 |    16.98 |    5.7%
+(4096, 4096)   | torch.silu_mul  |   0.6759 |   148.93 |   49.6%
+(4096, 4096)   | triton_silu_mul |   0.4659 |   216.05 |   72.0%
+----------------------------------------------------------------
+(4096, 5120)   | naive.silu_mul  |   7.4056 |    16.99 |    5.7%
+(4096, 5120)   | torch.silu_mul  |   0.9185 |   136.99 |   45.7%
+(4096, 5120)   | triton_silu_mul |   0.5888 |   213.70 |   71.2%
+----------------------------------------------------------------
+(4096, 6144)   | naive.silu_mul  |   8.8730 |    17.02 |    5.7%
+(4096, 6144)   | torch.silu_mul  |   1.0947 |   137.94 |   46.0%
+(4096, 6144)   | triton_silu_mul |   0.6943 |   217.49 |   72.5%
+----------------------------------------------------------------
+(4096, 8192)   | naive.silu_mul  |  11.8385 |    17.01 |    5.7%
+(4096, 8192)   | torch.silu_mul  |   1.4531 |   138.55 |   46.2%
+(4096, 8192)   | triton_silu_mul |   0.9226 |   218.21 |   72.7%
+----------------------------------------------------------------
+
+=== torch.float32 (NVIDIA L4, Peak: 300.0 GB/s) ===
+Shape          | Kernel          |       ms |     GB/s |  Peak %
+----------------------------------------------------------------
+(4096, 2048)   | naive.silu_mul  |   1.7746 |    56.72 |   18.9%
+(4096, 2048)   | torch.silu_mul  |   0.6799 |   148.05 |   49.3%
+(4096, 2048)   | triton_silu_mul |   0.4485 |   224.44 |   74.8%
+----------------------------------------------------------------
+(4096, 2304)   | naive.silu_mul  |   2.3613 |    47.96 |   16.0%
+(4096, 2304)   | torch.silu_mul  |   0.8182 |   138.41 |   46.1%
+(4096, 2304)   | triton_silu_mul |   0.5181 |   218.56 |   72.8%
+----------------------------------------------------------------
+(4096, 4096)   | naive.silu_mul  |   4.6510 |    43.29 |   14.4%
+(4096, 4096)   | torch.silu_mul  |   1.4623 |   137.68 |   45.9%
+(4096, 4096)   | triton_silu_mul |   0.9185 |   219.18 |   73.0%
+----------------------------------------------------------------
+(4096, 5120)   | naive.silu_mul  |   5.7984 |    43.40 |   14.5%
+(4096, 5120)   | torch.silu_mul  |   1.8207 |   138.22 |   46.1%
+(4096, 5120)   | triton_silu_mul |   1.1428 |   220.22 |   73.4%
+----------------------------------------------------------------
+(4096, 6144)   | naive.silu_mul  |   6.9371 |    43.53 |   14.5%
+(4096, 6144)   | torch.silu_mul  |   2.1816 |   138.42 |   46.1%
+(4096, 6144)   | triton_silu_mul |   1.3537 |   223.08 |   74.3%
+----------------------------------------------------------------
+(4096, 8192)   | naive.silu_mul  |   9.2652 |    43.46 |   14.5%
+(4096, 8192)   | torch.silu_mul  |   2.9143 |   138.16 |   46.0%
+(4096, 8192)   | triton_silu_mul |   1.8043 |   223.16 |   74.4%
+----------------------------------------------------------------
+
+=== torch.bfloat16 (NVIDIA L4, Peak: 300.0 GB/s) ===
+Shape          | Kernel          |       ms |     GB/s |  Peak %
+----------------------------------------------------------------
+(4096, 2048)   | naive.silu_mul  |   2.3972 |    21.00 |    7.0%
+(4096, 2048)   | torch.silu_mul  |   0.2939 |   171.26 |   57.1%
+(4096, 2048)   | triton_silu_mul |   0.2294 |   219.43 |   73.1%
+----------------------------------------------------------------
+(4096, 2304)   | naive.silu_mul  |   3.0239 |    18.73 |    6.2%
+(4096, 2304)   | torch.silu_mul  |   0.3348 |   169.10 |   56.4%
+(4096, 2304)   | triton_silu_mul |   0.2673 |   211.86 |   70.6%
+----------------------------------------------------------------
+(4096, 4096)   | naive.silu_mul  |   5.9341 |    16.96 |    5.7%
+(4096, 4096)   | torch.silu_mul  |   0.6769 |   148.72 |   49.6%
+(4096, 4096)   | triton_silu_mul |   0.4577 |   219.92 |   73.3%
+----------------------------------------------------------------
+(4096, 5120)   | naive.silu_mul  |   7.4015 |    17.00 |    5.7%
+(4096, 5120)   | torch.silu_mul  |   0.9196 |   136.84 |   45.6%
+(4096, 5120)   | triton_silu_mul |   0.5878 |   214.08 |   71.3%
+----------------------------------------------------------------
+(4096, 6144)   | naive.silu_mul  |   8.8566 |    17.05 |    5.7%
+(4096, 6144)   | torch.silu_mul  |   1.0936 |   138.07 |   46.0%
+(4096, 6144)   | triton_silu_mul |   0.6943 |   217.49 |   72.5%
+----------------------------------------------------------------
+(4096, 8192)   | naive.silu_mul  |  11.8272 |    17.02 |    5.7%
+(4096, 8192)   | torch.silu_mul  |   1.4551 |   138.36 |   46.1%
+(4096, 8192)   | triton_silu_mul |   0.9206 |   218.70 |   72.9%
+----------------------------------------------------------------
+================ matmul ================
+tensor(0.0009, device='cuda:0')
+
+=== torch.float32 (NVIDIA L4, Peak: 30.3 TFLOPS, 300.0 GB/s, L2: 48.0 MB) ===
+Shape              | Kernel          |       ms |   TFLOPS |     GB/s |  Roof % | % Torch | Regime 
+---------------------------------------------------------------------------------------------------
+(1, 2048, 6144)    | naive.matmul    |   0.2806 |   0.0897 |   179.50 |   59.8% |  100.0% | bw     
+(1, 2048, 6144)    | torch.matmul    |   0.2806 |   0.0897 |   179.50 |   59.8% |  100.0% | bw     
+(1, 2048, 6144)    | triton_matmul   |   0.2970 |   0.0847 |   169.60 |   56.5% |   94.5% | bw     
+---------------------------------------------------------------------------------------------------
+(16, 2048, 6144)   | naive.matmul    |   0.3236 |   1.2444 |   157.16 |   52.4% |  100.9% | bw     
+(16, 2048, 6144)   | torch.matmul    |   0.3267 |   1.2327 |   155.69 |   51.9% |  100.0% | bw     
+(16, 2048, 6144)   | triton_matmul   |   0.2980 |   1.3513 |   170.67 |   56.9% |  109.6% | bw     
+---------------------------------------------------------------------------------------------------
+(512, 2048, 6144)  | naive.matmul    |   1.0045 |  12.8266 |    66.81 |   42.3% |  101.2% | compute
+(512, 2048, 6144)  | torch.matmul    |   1.0168 |  12.6716 |    66.00 |   41.8% |  100.0% | compute
+(512, 2048, 6144)  | triton_matmul   |   1.7613 |   7.3156 |    38.10 |   24.1% |   57.7% | compute
+---------------------------------------------------------------------------------------------------
+(2048, 2048, 2048) | naive.matmul    |   1.4295 |  12.0181 |    35.21 |   39.7% |   98.4% | compute
+(2048, 2048, 2048) | torch.matmul    |   1.4070 |  12.2105 |    35.77 |   40.3% |  100.0% | compute
+(2048, 2048, 2048) | triton_matmul   |   2.3450 |   7.3263 |    21.46 |   24.2% |   60.0% | compute
+---------------------------------------------------------------------------------------------------
+(4096, 4096, 4096) | naive.matmul    |  12.0556 |  11.4005 |    16.70 |   37.6% |   98.6% | compute
+(4096, 4096, 4096) | torch.matmul    |  11.8876 |  11.5615 |    16.94 |   38.2% |  100.0% | compute
+(4096, 4096, 4096) | triton_matmul   |  32.5530 |   4.2220 |     6.18 |   13.9% |   36.5% | compute
+---------------------------------------------------------------------------------------------------
+
+=== torch.float16 (NVIDIA L4, Peak: 121.0 TFLOPS, 300.0 GB/s, L2: 48.0 MB) ===
+Shape              | Kernel          |       ms |   TFLOPS |     GB/s |  Roof % | % Torch | Regime 
+---------------------------------------------------------------------------------------------------
+(1, 2048, 6144)    | naive.matmul    |   0.5059 |   0.0497 |    49.78 |   16.6% |   29.1% | bw     
+(1, 2048, 6144)    | torch.matmul    |   0.1475 |   0.1707 |   170.78 |   56.9% |  100.0% | bw     
+(1, 2048, 6144)    | triton_matmul   |   0.1485 |   0.1695 |   169.60 |   56.5% |   99.3% | bw     
+---------------------------------------------------------------------------------------------------
+(16, 2048, 6144)   | naive.matmul    |   0.5816 |   0.6923 |    43.72 |   14.6% |   24.8% | bw     
+(16, 2048, 6144)   | torch.matmul    |   0.1444 |   2.7888 |   176.11 |   58.7% |  100.0% | bw     
+(16, 2048, 6144)   | triton_matmul   |   0.1475 |   2.7307 |   172.44 |   57.5% |   97.9% | bw     
+---------------------------------------------------------------------------------------------------
+(512, 2048, 6144)  | naive.matmul    |   1.2723 |  10.1271 |    26.37 |    8.8% |   23.0% | bw     
+(512, 2048, 6144)  | torch.matmul    |   0.2929 |  43.9962 |   114.57 |   38.2% |  100.0% | bw     
+(512, 2048, 6144)  | triton_matmul   |   0.3727 |  34.5684 |    90.02 |   30.0% |   78.6% | bw     
+---------------------------------------------------------------------------------------------------
+(2048, 2048, 2048) | naive.matmul    |   1.4776 |  11.6266 |    17.03 |    9.6% |   20.2% | compute
+(2048, 2048, 2048) | torch.matmul    |   0.2980 |  57.6537 |    84.45 |   47.6% |  100.0% | compute
+(2048, 2048, 2048) | triton_matmul   |   0.4987 |  34.4501 |    50.46 |   28.5% |   59.8% | compute
+---------------------------------------------------------------------------------------------------
+(4096, 4096, 4096) | naive.matmul    |  12.8276 |  10.7143 |     7.85 |    8.9% |   24.9% | compute
+(4096, 4096, 4096) | torch.matmul    |   3.1892 |  43.0945 |    31.56 |   35.6% |  100.0% | compute
+(4096, 4096, 4096) | triton_matmul   |   4.6618 |  29.4822 |    21.59 |   24.4% |   68.4% | compute
+---------------------------------------------------------------------------------------------------
+
+=== torch.bfloat16 (NVIDIA L4, Peak: 121.0 TFLOPS, 300.0 GB/s, L2: 48.0 MB) ===
+Shape              | Kernel          |       ms |   TFLOPS |     GB/s |  Roof % | % Torch | Regime 
+---------------------------------------------------------------------------------------------------
+(1, 2048, 6144)    | naive.matmul    |   0.5069 |   0.0496 |    49.68 |   16.6% |   29.1% | bw     
+(1, 2048, 6144)    | torch.matmul    |   0.1475 |   0.1707 |   170.78 |   56.9% |  100.0% | bw     
+(1, 2048, 6144)    | triton_matmul   |   0.1475 |   0.1707 |   170.78 |   56.9% |  100.0% | bw     
+---------------------------------------------------------------------------------------------------
+(16, 2048, 6144)   | naive.matmul    |   0.5750 |   0.7003 |    44.22 |   14.7% |   25.3% | bw     
+(16, 2048, 6144)   | torch.matmul    |   0.1454 |   2.7691 |   174.87 |   58.3% |  100.0% | bw     
+(16, 2048, 6144)   | triton_matmul   |   0.1485 |   2.7118 |   171.26 |   57.1% |   97.9% | bw     
+---------------------------------------------------------------------------------------------------
+(512, 2048, 6144)  | naive.matmul    |   1.2636 |  10.1968 |    26.55 |    8.9% |   23.1% | bw     
+(512, 2048, 6144)  | torch.matmul    |   0.2918 |  44.1506 |   114.98 |   38.3% |  100.0% | bw     
+(512, 2048, 6144)  | triton_matmul   |   0.3584 |  35.9512 |    93.62 |   31.2% |   81.4% | bw     
+---------------------------------------------------------------------------------------------------
+(2048, 2048, 2048) | naive.matmul    |   1.4659 |  11.7200 |    17.17 |    9.7% |   19.7% | compute
+(2048, 2048, 2048) | torch.matmul    |   0.2888 |  59.4937 |    87.15 |   49.2% |  100.0% | compute
+(2048, 2048, 2048) | triton_matmul   |   0.4700 |  36.5517 |    53.54 |   30.2% |   61.4% | compute
+---------------------------------------------------------------------------------------------------
+(4096, 4096, 4096) | naive.matmul    |  12.4365 |  11.0513 |     8.09 |    9.1% |   23.8% | compute
+(4096, 4096, 4096) | torch.matmul    |   2.9635 |  46.3779 |    33.97 |   38.3% |  100.0% | compute
+(4096, 4096, 4096) | triton_matmul   |   4.5322 |  30.3248 |    22.21 |   25.1% |   65.4% | compute
+---------------------------------------------------------------------------------------------------
+================ swiglu ================
+
+=== torch.float32 (NVIDIA L4, Peak: 30.3 TFLOPS, 300.0 GB/s, L2: 48.0 MB) ===
+Shape              | Kernel          |       ms |   TFLOPS |     GB/s |  Roof % | % Torch | Regime 
+---------------------------------------------------------------------------------------------------
+(1, 2048, 6144)    | naive.swiglu    |   0.5509 |   0.0914 |   182.78 |   60.9% |  100.0% | bw     
+(1, 2048, 6144)    | torch.swiglu    |   0.5509 |   0.0914 |   182.78 |   60.9% |  100.0% | bw     
+(1, 2048, 6144)    | triton_swiglu   |   0.6001 |   0.0839 |   167.81 |   55.9% |   91.8% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(1.7166e-05, device='cuda:0')
+(16, 2048, 6144)   | naive.swiglu    |   0.6093 |   1.3224 |   166.08 |   55.4% |  100.5% | bw     
+(16, 2048, 6144)   | torch.swiglu    |   0.6124 |   1.3157 |   165.24 |   55.1% |  100.0% | bw     
+(16, 2048, 6144)   | triton_swiglu   |   0.6124 |   1.3157 |   165.24 |   55.1% |  100.0% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(1.7166e-05, device='cuda:0')
+(512, 2048, 6144)  | naive.swiglu    |   2.2697 |  11.3594 |    51.74 |   37.5% |  102.6% | compute
+(512, 2048, 6144)  | torch.swiglu    |   2.3281 |  11.0746 |    50.45 |   36.5% |  100.0% | compute
+(512, 2048, 6144)  | triton_swiglu   |   3.2348 |   7.9703 |    36.31 |   26.3% |   72.0% | compute
+---------------------------------------------------------------------------------------------------
+tensor(3.0518e-05, device='cuda:0')
+(2048, 2048, 6144) | naive.swiglu    |   9.6072 |  10.7346 |    17.46 |   35.4% |  110.4% | compute
+(2048, 2048, 6144) | torch.swiglu    |  10.6086 |   9.7213 |    15.81 |   32.1% |  100.0% | compute
+(2048, 2048, 6144) | triton_swiglu   |  12.5404 |   8.2238 |    13.38 |   27.1% |   84.6% | compute
+---------------------------------------------------------------------------------------------------
+tensor(1.9073e-06, device='cuda:0')
+(1, 2048, 8192)    | naive.swiglu    |   0.6697 |   0.1003 |   200.48 |   66.8% |   99.5% | bw     
+(1, 2048, 8192)    | torch.swiglu    |   0.6666 |   0.1007 |   201.40 |   67.1% |  100.0% | bw     
+(1, 2048, 8192)    | triton_swiglu   |   0.7178 |   0.0935 |   187.04 |   62.3% |   92.9% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(9.2983e-06, device='cuda:0')
+(16, 2048, 8192)   | naive.swiglu    |   0.7004 |   1.5338 |   192.56 |   64.2% |  100.1% | bw     
+(16, 2048, 8192)   | torch.swiglu    |   0.7014 |   1.5315 |   192.28 |   64.1% |  100.0% | bw     
+(16, 2048, 8192)   | triton_swiglu   |   0.7260 |   1.4797 |   185.77 |   61.9% |   96.6% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(1.8597e-05, device='cuda:0')
+(512, 2048, 8192)  | naive.swiglu    |   3.7612 |   9.1399 |    41.26 |   30.2% |  101.5% | compute
+(512, 2048, 8192)  | torch.swiglu    |   3.8175 |   9.0050 |    40.65 |   29.7% |  100.0% | compute
+(512, 2048, 8192)  | triton_swiglu   |   4.4564 |   7.7139 |    34.82 |   25.5% |   85.7% | compute
+---------------------------------------------------------------------------------------------------
+tensor(2.7180e-05, device='cuda:0')
+(2048, 2048, 8192) | naive.swiglu    |  13.0852 |  10.5085 |    16.67 |   34.7% |   99.0% | compute
+(2048, 2048, 8192) | torch.swiglu    |  12.9577 |  10.6119 |    16.83 |   35.0% |  100.0% | compute
+(2048, 2048, 8192) | triton_swiglu   |  16.5376 |   8.3148 |    13.19 |   27.4% |   78.4% | compute
+---------------------------------------------------------------------------------------------------
+tensor(1.9073e-06, device='cuda:0')
+
+=== torch.float16 (NVIDIA L4, Peak: 121.0 TFLOPS, 300.0 GB/s, L2: 48.0 MB) ===
+Shape              | Kernel          |       ms |   TFLOPS |     GB/s |  Roof % | % Torch | Regime 
+---------------------------------------------------------------------------------------------------
+(1, 2048, 6144)    | naive.swiglu    |   1.1889 |   0.0424 |    42.35 |   14.1% |   21.9% | bw     
+(1, 2048, 6144)    | torch.swiglu    |   0.2601 |   0.1936 |   193.57 |   64.5% |  100.0% | bw     
+(1, 2048, 6144)    | triton_swiglu   |   0.3400 |   0.1481 |   148.10 |   49.4% |   76.5% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(0.0039, device='cuda:0', dtype=torch.float16)
+(16, 2048, 6144)   | naive.swiglu    |   1.2462 |   0.6465 |    40.60 |   13.5% |   23.3% | bw     
+(16, 2048, 6144)   | torch.swiglu    |   0.2898 |   2.7803 |   174.59 |   58.2% |  100.0% | bw     
+(16, 2048, 6144)   | triton_swiglu   |   0.3471 |   2.3210 |   145.75 |   48.6% |   83.5% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(0.0078, device='cuda:0', dtype=torch.float16)
+(512, 2048, 6144)  | naive.swiglu    |   2.7146 |   9.4976 |    21.63 |    7.8% |   21.2% | compute
+(512, 2048, 6144)  | torch.swiglu    |   0.5755 |  44.8009 |   102.04 |   37.0% |  100.0% | compute
+(512, 2048, 6144)  | triton_swiglu   |   0.6671 |  38.6464 |    88.02 |   31.9% |   86.3% | compute
+---------------------------------------------------------------------------------------------------
+tensor(0.0156, device='cuda:0', dtype=torch.float16)
+(2048, 2048, 6144) | naive.swiglu    |   9.9676 |  10.3465 |     8.42 |    8.6% |   25.5% | compute
+(2048, 2048, 6144) | torch.swiglu    |   2.5457 |  40.5118 |    32.95 |   33.5% |  100.0% | compute
+(2048, 2048, 6144) | triton_swiglu   |   3.1119 |  33.1400 |    26.96 |   27.4% |   81.8% | compute
+---------------------------------------------------------------------------------------------------
+tensor(0.0156, device='cuda:0', dtype=torch.float16)
+(1, 2048, 8192)    | naive.swiglu    |   1.5258 |   0.0440 |    44.00 |   14.7% |   23.0% | bw     
+(1, 2048, 8192)    | torch.swiglu    |   0.3502 |   0.1917 |   191.68 |   63.9% |  100.0% | bw     
+(1, 2048, 8192)    | triton_swiglu   |   0.4403 |   0.1525 |   152.46 |   50.8% |   79.5% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(0.0039, device='cuda:0', dtype=torch.float16)
+(16, 2048, 8192)   | naive.swiglu    |   1.5616 |   0.6879 |    43.18 |   14.4% |   24.2% | bw     
+(16, 2048, 8192)   | torch.swiglu    |   0.3779 |   2.8431 |   178.47 |   59.5% |  100.0% | bw     
+(16, 2048, 8192)   | triton_swiglu   |   0.4465 |   2.4062 |   151.05 |   50.3% |   84.6% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(0.0078, device='cuda:0', dtype=torch.float16)
+(512, 2048, 8192)  | naive.swiglu    |   3.9905 |   8.6145 |    19.44 |    7.1% |   21.6% | compute
+(512, 2048, 8192)  | torch.swiglu    |   0.8622 |  39.8703 |    90.00 |   33.0% |  100.0% | compute
+(512, 2048, 8192)  | triton_swiglu   |   1.1986 |  28.6807 |    64.74 |   23.7% |   71.9% | compute
+---------------------------------------------------------------------------------------------------
+tensor(0.0156, device='cuda:0', dtype=torch.float16)
+(2048, 2048, 8192) | naive.swiglu    |  13.2055 |  10.4128 |     8.26 |    8.6% |   28.1% | compute
+(2048, 2048, 8192) | torch.swiglu    |   3.7074 |  37.0897 |    29.41 |   30.7% |  100.0% | compute
+(2048, 2048, 8192) | triton_swiglu   |   3.9526 |  34.7884 |    27.59 |   28.8% |   93.8% | compute
+---------------------------------------------------------------------------------------------------
+tensor(0.0156, device='cuda:0', dtype=torch.float16)
+
+=== torch.bfloat16 (NVIDIA L4, Peak: 121.0 TFLOPS, 300.0 GB/s, L2: 48.0 MB) ===
+Shape              | Kernel          |       ms |   TFLOPS |     GB/s |  Roof % | % Torch | Regime 
+---------------------------------------------------------------------------------------------------
+(1, 2048, 6144)    | naive.swiglu    |   1.1919 |   0.0422 |    42.24 |   14.1% |   21.6% | bw     
+(1, 2048, 6144)    | torch.swiglu    |   0.2570 |   0.1959 |   195.89 |   65.3% |  100.0% | bw     
+(1, 2048, 6144)    | triton_swiglu   |   0.3400 |   0.1481 |   148.10 |   49.4% |   75.6% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(0.0312, device='cuda:0', dtype=torch.bfloat16)
+(16, 2048, 6144)   | naive.swiglu    |   1.2462 |   0.6465 |    40.60 |   13.5% |   23.3% | bw     
+(16, 2048, 6144)   | torch.swiglu    |   0.2908 |   2.7705 |   173.97 |   58.0% |  100.0% | bw     
+(16, 2048, 6144)   | triton_swiglu   |   0.3471 |   2.3210 |   145.75 |   48.6% |   83.8% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(0.0625, device='cuda:0', dtype=torch.bfloat16)
+(512, 2048, 6144)  | naive.swiglu    |   2.6685 |   9.6616 |    22.00 |    8.0% |   20.8% | compute
+(512, 2048, 6144)  | torch.swiglu    |   0.5540 |  46.5399 |   106.00 |   38.5% |  100.0% | compute
+(512, 2048, 6144)  | triton_swiglu   |   0.6431 |  40.0925 |    91.31 |   33.1% |   86.1% | compute
+---------------------------------------------------------------------------------------------------
+tensor(0.1250, device='cuda:0', dtype=torch.bfloat16)
+(2048, 2048, 6144) | naive.swiglu    |   9.8693 |  10.4495 |     8.50 |    8.6% |   23.7% | compute
+(2048, 2048, 6144) | torch.swiglu    |   2.3409 |  44.0562 |    35.84 |   36.4% |  100.0% | compute
+(2048, 2048, 6144) | triton_swiglu   |   2.9645 |  34.7884 |    28.30 |   28.8% |   79.0% | compute
+---------------------------------------------------------------------------------------------------
+tensor(0.0625, device='cuda:0', dtype=torch.bfloat16)
+(1, 2048, 8192)    | naive.swiglu    |   1.5247 |   0.0440 |    44.03 |   14.7% |   22.8% | bw     
+(1, 2048, 8192)    | torch.swiglu    |   0.3482 |   0.1928 |   192.81 |   64.3% |  100.0% | bw     
+(1, 2048, 8192)    | triton_swiglu   |   0.4398 |   0.1527 |   152.63 |   50.9% |   79.2% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(0.0312, device='cuda:0', dtype=torch.bfloat16)
+(16, 2048, 8192)   | naive.swiglu    |   1.5606 |   0.6884 |    43.21 |   14.4% |   24.7% | bw     
+(16, 2048, 8192)   | torch.swiglu    |   0.3850 |   2.7901 |   175.15 |   58.4% |  100.0% | bw     
+(16, 2048, 8192)   | triton_swiglu   |   0.4475 |   2.4007 |   150.70 |   50.2% |   86.0% | bw     
+---------------------------------------------------------------------------------------------------
+tensor(0.0625, device='cuda:0', dtype=torch.bfloat16)
+(512, 2048, 8192)  | naive.swiglu    |   3.9240 |   8.7607 |    19.77 |    7.2% |   20.7% | compute
+(512, 2048, 8192)  | torch.swiglu    |   0.8120 |  42.3339 |    95.56 |   35.0% |  100.0% | compute
+(512, 2048, 8192)  | triton_swiglu   |   1.1110 |  30.9408 |    69.84 |   25.6% |   73.1% | compute
+---------------------------------------------------------------------------------------------------
+tensor(0.0938, device='cuda:0', dtype=torch.bfloat16)
+(2048, 2048, 8192) | naive.swiglu    |  13.3391 |  10.3085 |     8.18 |    8.5% |   26.6% | compute
+(2048, 2048, 8192) | torch.swiglu    |   3.5482 |  38.7542 |    30.73 |   32.0% |  100.0% | compute
+(2048, 2048, 8192) | triton_swiglu   |   3.6997 |  37.1667 |    29.48 |   30.7% |   95.9% | compute
+---------------------------------------------------------------------------------------------------
+tensor(0.1250, device='cuda:0', dtype=torch.bfloat16)
+
+</script>
+
+<script>
+const PALETTE = {
+  naive: "#64748b",
+  torch: "#38bdf8",
+  triton: ["#10b981", "#f59e0b", "#a78bfa", "#f472b6", "#22d3ee", "#fb7185"]
+};
+
+function parseBenchmarkText(text, label = "w03_baseline_results.txt") {
+  const sections = {};
+  const sectionMeta = {};
+  let curSec = null, curDtype = null, curWarps = null, nvidiaSmi = "";
+
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^(NVIDIA|Tesla|GeForce|AMD)\b/i.test(line) && line.includes("MHz")) {
+      nvidiaSmi = line;
+      continue;
+    }
+    let m = line.match(/^={4,}\s*(\S+)\s*={4,}$/);
+    if (m) {
+      curSec = m[1];
+      curDtype = null; curWarps = null;
+      if (!sections[curSec]) sections[curSec] = [];
+      if (!sectionMeta[curSec]) sectionMeta[curSec] = { peaks: {}, bw: 300, l2: null, gpu: "" };
+      continue;
+    }
+    m = line.match(/^===\s*(torch\.\w+)\s*\(([^)]+)\)\s*===$/);
+    if (m) {
+      curDtype = m[1].replace("torch.", "");
+      curWarps = null;
+      const info = m[2];
+      const gm = info.match(/^([^,]+)/);
+      if (gm && !gm[1].startsWith("Peak")) sectionMeta[curSec].gpu = gm[1].trim();
+      const tm = info.match(/Peak:\s*([\d.]+)\s*TFLOPS/i);
+      if (tm) sectionMeta[curSec].peaks[curDtype] = parseFloat(tm[1]);
+      const bm = info.match(/([\d.]+)\s*GB\/s/i);
+      if (bm) sectionMeta[curSec].bw = parseFloat(bm[1]);
+      const lm = info.match(/L2:\s*([\d.]+)\s*MB/i);
+      if (lm) sectionMeta[curSec].l2 = parseFloat(lm[1]);
+      continue;
+    }
+    if (["torch.float16", "torch.float32", "torch.bfloat16"].includes(line)) {
+      curDtype = line.replace("torch.", "");
+      curWarps = null;
+      continue;
+    }
+    m = line.match(/^NUM WARPS:\s*(\d+)/i);
+    if (m) { curWarps = parseInt(m[1], 10); continue; }
+
+    if (line.includes("|") && !line.startsWith("Shape") && curSec) {
+      const parts = line.split("|").map(s => s.trim());
+      if (parts.length === 5 && !isNaN(parseFloat(parts[2]))) {
+        let [shape, kernel, ms, gbps, pct] = parts;
+        if (curWarps !== null && kernel.startsWith("triton")) kernel = `${kernel}(w=${curWarps})`;
+        sections[curSec].push({
+          dtype: curDtype, shape, kernel,
+          ms: parseFloat(ms), gbps: parseFloat(gbps),
+          tflops: null, roof_pct: parseFloat(pct.replace("%","")),
+          pct_torch: null, regime: "bw", isGemm: false
+        });
+      } else if ((parts.length === 7 || parts.length === 8) && !isNaN(parseFloat(parts[2]))) {
+        const [shape, kernel, ms, tflops, gbps, roof] = parts;
+        const pct_torch = parts.length === 8 ? parseFloat(parts[6].replace("%","")) : null;
+        const regime = parts.length === 8 ? parts[7] : parts[6];
+        sections[curSec].push({
+          dtype: curDtype, shape, kernel,
+          ms: parseFloat(ms), tflops: parseFloat(tflops), gbps: parseFloat(gbps),
+          roof_pct: parseFloat(roof.replace("%","")), pct_torch, regime, isGemm: true
+        });
+      }
+    }
+  }
+
+  // Deduplicate repeated torch/naive baselines (e.g. softmax NUM WARPS loops) & compute % Torch
+  for (const sec of Object.keys(sections)) {
+    const dedupMap = new Map();
+    for (const r of sections[sec]) {
+      const key = `${r.dtype}__${r.shape}__${r.kernel}`;
+      if (!dedupMap.has(key)) dedupMap.set(key, r);
+    }
+    const rows = Array.from(dedupMap.values());
+    const torchMsMap = new Map();
+    for (const r of rows) {
+      if (r.kernel.startsWith("torch.")) torchMsMap.set(`${r.dtype}__${r.shape}`, r.ms);
+    }
+    for (const r of rows) {
+      const tms = torchMsMap.get(`${r.dtype}__${r.shape}`);
+      if (tms && r.pct_torch === null) r.pct_torch = +(tms / r.ms * 100).toFixed(1);
+    }
+    sections[sec] = rows;
+  }
+
+  // Infer overall GPU meta
+  let gpuName = "Unknown GPU", bw = 300, l2 = null, peaks = {};
+  if (nvidiaSmi) gpuName = nvidiaSmi.split(",")[0].trim();
+  for (const m of Object.values(sectionMeta)) {
+    if (m.gpu) gpuName = m.gpu;
+    if (m.bw) bw = m.bw;
+    if (m.l2) l2 = m.l2;
+    Object.assign(peaks, m.peaks);
+  }
+  return { label, nvidiaSmi, gpuName, bw, l2, peaks, sections, sectionMeta };
+}
+
+let state = {
+  primary: parseBenchmarkText(document.getElementById("default-data").textContent.trim(), "bench/w03_baseline_results.txt"),
+  compare: null,
+  activeTab: "overview",
+  dtype: "float16",
+  metric: "throughput", // throughput | pct_torch | roof_pct | ms
+  showNaive: false,
+  hiddenKernels: new Set(),
+  sortCol: null,
+  sortAsc: true
+};
+
+function kernelColor(k, tritonList) {
+  if (k.startsWith("naive.")) return PALETTE.naive;
+  if (k.startsWith("torch.")) return PALETTE.torch;
+  const idx = Math.max(0, tritonList.indexOf(k));
+  return PALETTE.triton[idx % PALETTE.triton.length];
+}
+
+function fmtShape(s) {
+  if (/^\d+$/.test(s)) {
+    const n = parseInt(s, 10);
+    if (n >= 1048576) return `2^${Math.round(Math.log2(n))} (${(n/1e6).toFixed(1)}M)`;
+    return s;
+  }
+  return s;
+}
+
+function parseShapeTuple(s) {
+  const m = s.match(/\((\d+),\s*(\d+),\s*(\d+)\)/);
+  return m ? [+m[1], +m[2], +m[3]] : null;
+}
+
+function computeAI(sec, shape, dtype) {
+  const tup = parseShapeTuple(shape);
+  if (!tup) return null;
+  const [M, K, N] = tup;
+  const eb = dtype === "float32" ? 4 : 2;
+  if (sec.includes("swiglu")) {
+    const flops = 4 * M * K * N + 4 * M * N;
+    const bytes = (M * K + 2 * K * N + M * N) * eb;
+    return flops / bytes;
+  }
+  const flops = 2 * M * K * N;
+  const bytes = (M * K + K * N + M * N) * eb;
+  return flops / bytes;
+}
+
+const tooltip = document.getElementById("tooltip");
+function showTip(evt, htmlStr) {
+  tooltip.innerHTML = htmlStr;
+  tooltip.style.display = "block";
+  const pad = 14;
+  let x = evt.clientX + pad, y = evt.clientY + pad;
+  const r = tooltip.getBoundingClientRect();
+  if (x + r.width > window.innerWidth - 10) x = evt.clientX - r.width - pad;
+  if (y + r.height > window.innerHeight - 10) y = evt.clientY - r.height - pad;
+  tooltip.style.left = x + "px";
+  tooltip.style.top = y + "px";
+}
+function hideTip() { tooltip.style.display = "none"; }
+
+function pctBadge(v) {
+  if (v === null || v === undefined || isNaN(v)) return "-";
+  const cls = v >= 95 ? "pill-good" : v >= 75 ? "pill-mid" : "pill-bad";
+  return `<span class="${cls}">${v.toFixed(1)}%</span>`;
+}
+
+function renderHeaderAndKPIs() {
+  const d = state.primary;
+  document.getElementById("gpuBadge").textContent = d.gpuName;
+  const peakStr = Object.entries(d.peaks).map(([k,v]) => `${k.toUpperCase()}: ${v} TFLOPS`).join(" | ");
+  document.getElementById("gpuSubtitle").textContent =
+    `${d.label}  •  BW: ${d.bw.toFixed(1)} GB/s${d.l2 ? `  •  L2: ${d.l2.toFixed(0)} MB` : ""}${peakStr ? "  •  " + peakStr : ""}${d.nvidiaSmi ? "  •  " + d.nvidiaSmi.split(",").slice(1).join(",").trim() : ""}`;
+
+  const banner = document.getElementById("compareBanner");
+  const clearBtn = document.getElementById("btnClearCompare");
+  if (state.compare) {
+    banner.style.display = "flex";
+    clearBtn.style.display = "inline-flex";
+    document.getElementById("compareBannerText").textContent =
+      `A/B Diff Active: Run A (${d.label})  vs  Run B (${state.compare.label})`;
+  } else {
+    banner.style.display = "none";
+    clearBtn.style.display = "none";
+  }
+
+  // Compute KPIs for currently selected dtype
+  let bestBw = { val: 0, label: "-" };
+  let bestGemmTorch = { val: 0, label: "-" };
+  let worstTriton = { val: 9999, label: "-" };
+  let totalTritonRows = 0, beatTorch = 0;
+
+  for (const [sec, rows] of Object.entries(d.sections)) {
+    for (const r of rows) {
+      if (r.dtype !== state.dtype || !r.kernel.startsWith("triton")) continue;
+      totalTritonRows++;
+      if (r.pct_torch >= 100) beatTorch++;
+      if (!r.isGemm && r.roof_pct > bestBw.val) {
+        bestBw = { val: r.roof_pct, label: `${sec} ${r.shape} (${r.gbps.toFixed(1)} GB/s)` };
+      }
+      if (r.isGemm && r.regime === "compute" && r.pct_torch > bestGemmTorch.val) {
+        bestGemmTorch = { val: r.pct_torch, label: `${sec} ${r.shape} (${r.tflops.toFixed(1)} TFLOPS)` };
+      }
+      if (r.pct_torch < worstTriton.val && !(sec === "rms_norm" && r.shape.startsWith("(1,"))) {
+        worstTriton = { val: r.pct_torch, label: `${sec} ${r.shape} (${r.kernel})` };
+      }
+    }
+  }
+
+  document.getElementById("kpiGrid").innerHTML = `
+    <div class="kpi">
+      <div class="kpi-label">Best BW Roofline (${state.dtype})</div>
+      <div class="kpi-val" style="color:var(--green)">${bestBw.val.toFixed(1)}%</div>
+      <div class="kpi-sub">${bestBw.label}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Best Compute GEMM vs Torch</div>
+      <div class="kpi-val" style="color:var(--accent)">${bestGemmTorch.val ? bestGemmTorch.val.toFixed(1) + "%" : "N/A"}</div>
+      <div class="kpi-sub">${bestGemmTorch.label}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Triton >= PyTorch (${state.dtype})</div>
+      <div class="kpi-val">${beatTorch} <span style="font-size:14px;color:var(--muted)">/ ${totalTritonRows}</span></div>
+      <div class="kpi-sub">Configs matching or beating Torch</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Biggest Optimization Gap</div>
+      <div class="kpi-val" style="color:var(--amber)">${worstTriton.val < 9999 ? worstTriton.val.toFixed(1) + "%" : "N/A"}</div>
+      <div class="kpi-sub">${worstTriton.label}</div>
+    </div>
+  `;
+}
+
+function renderControls() {
+  const secs = Object.keys(state.primary.sections);
+  const tabHtml = [`<button class="tab ${state.activeTab === 'overview' ? 'active' : ''}" data-tab="overview">overview</button>`]
+    .concat(secs.map(s => `<button class="tab ${state.activeTab === s ? 'active' : ''}" data-tab="${s}">${s}</button>`))
+    .join("");
+  document.getElementById("kernelTabs").innerHTML = tabHtml;
+  document.querySelectorAll("#kernelTabs .tab").forEach(b => b.onclick = () => {
+    state.activeTab = b.dataset.tab;
+    state.hiddenKernels.clear();
+    render();
+  });
+
+  const dtypes = ["float16", "bfloat16", "float32"];
+  document.getElementById("dtypePills").innerHTML = dtypes.map(dt =>
+    `<button class="pill ${state.dtype === dt ? 'active' : ''}" data-dt="${dt}">${dt.replace("float","fp").replace("bfloat","bf")}</button>`
+  ).join("");
+  document.querySelectorAll("#dtypePills .pill").forEach(b => b.onclick = () => {
+    state.dtype = b.dataset.dt;
+    render();
+  });
+
+  const metrics = [
+    ["throughput", "Throughput"],
+    ["pct_torch", "% Torch"],
+    ["roof_pct", "Roof %"],
+    ["ms", "Latency (ms)"]
+  ];
+  document.getElementById("metricPills").innerHTML = metrics.map(([k, lbl]) =>
+    `<button class="pill ${state.metric === k ? 'active' : ''}" data-m="${k}">${lbl}</button>`
+  ).join("");
+  document.querySelectorAll("#metricPills .pill").forEach(b => b.onclick = () => {
+    state.metric = b.dataset.m;
+    render();
+  });
+
+  const tn = document.getElementById("toggleNaive");
+  tn.checked = state.showNaive;
+  tn.onchange = () => { state.showNaive = tn.checked; render(); };
+}
+
+function renderOverview() {
+  const d = state.primary;
+  let html = `<div class="overview-grid">`;
+  for (const [sec, allRows] of Object.entries(d.sections)) {
+    const rows = allRows.filter(r => r.dtype === state.dtype);
+    if (!rows.length) continue;
+    const isGemm = rows[0].isGemm;
+    const shapes = [...new Set(rows.map(r => r.shape))];
+    // Pick up to 5 representative shapes (last 5 for rms_norm so large M is shown)
+    const picked = shapes.length > 6 ? shapes.slice(-6) : shapes;
+    let bestPctTorch = 0, bestRoof = 0;
+    for (const r of rows) {
+      if (r.kernel.startsWith("triton")) {
+        if (r.pct_torch > bestPctTorch) bestPctTorch = r.pct_torch;
+        if (r.roof_pct > bestRoof) bestRoof = r.roof_pct;
+      }
+    }
+    const tagCls = bestPctTorch >= 95 ? "pill-good" : bestPctTorch >= 75 ? "pill-mid" : "pill-bad";
+    let bars = "";
+    for (const sh of picked) {
+      const sRows = rows.filter(r => r.shape === sh && r.kernel.startsWith("triton"));
+      if (!sRows.length) continue;
+      // Pick best triton variant for this shape
+      const best = sRows.reduce((a, b) => a.ms < b.ms ? a : b);
+      const val = best.pct_torch || 0;
+      const w = Math.min(100, (val / 170) * 100);
+      const col = val >= 100 ? "var(--green)" : val >= 80 ? "var(--amber)" : "var(--red)";
+      bars += `
+        <div class="bar-row">
+          <span style="color:var(--muted);overflow:hidden;text-overflow:ellipsis">${fmtShape(sh)}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${col}"></div></div>
+          <span style="text-align:right;color:${col};font-weight:600">${val.toFixed(1)}%</span>
+        </div>`;
+    }
+    html += `
+      <div class="ov-card" data-jump="${sec}">
+        <div class="ov-top">
+          <span class="ov-name">${sec}</span>
+          <span class="ov-tag ${tagCls}">Best: ${bestPctTorch.toFixed(1)}% Torch | ${bestRoof.toFixed(1)}% Roof</span>
+        </div>
+        <div style="font-size:11px;color:var(--dim);margin-bottom:8px;font-family:var(--mono)">
+          ${isGemm ? "GEMM (Compute + BW)" : "Memory-Bound"} • Best Triton % vs PyTorch per shape (click to inspect)
+        </div>
+        ${bars}
+      </div>`;
+  }
+  html += `</div>`;
+  document.getElementById("mainContent").innerHTML = html;
+  document.querySelectorAll(".ov-card").forEach(el => {
+    el.onclick = () => { state.activeTab = el.dataset.jump; state.hiddenKernels.clear(); render(); };
+  });
+}
+
+function renderGroupedBarChart(sec, rows, kernels, tritonKernels) {
+  const isGemm = rows[0]?.isGemm;
+  const shapes = [...new Set(rows.map(r => r.shape))];
+  const visibleKernels = kernels.filter(k => !state.hiddenKernels.has(k) && (state.showNaive || !k.startsWith("naive.")));
+
+  const metricInfo = (() => {
+    if (state.metric === "pct_torch") return { label: "% vs PyTorch (higher = faster)", unit: "%", get: r => r.pct_torch || 0, refLine: 100, refLabel: "100% PyTorch" };
+    if (state.metric === "roof_pct") return { label: "% Theoretical GPU Roofline", unit: "%", get: r => r.roof_pct, refLine: 100, refLabel: "100% Roof" };
+    if (state.metric === "ms") return { label: "Latency (ms, lower = faster)", unit: " ms", get: r => r.ms, refLine: null };
+    if (isGemm) return { label: "Achieved TFLOPS (higher = faster)", unit: " TFLOPS", get: r => r.tflops, refLine: null };
+    return { label: "Achieved Bandwidth (GB/s)", unit: " GB/s", get: r => r.gbps, refLine: state.primary.bw, refLabel: `Peak ${state.primary.bw} GB/s` };
+  })();
+
+  let maxVal = 0;
+  for (const r of rows) {
+    if (!visibleKernels.includes(r.kernel)) continue;
+    const v = metricInfo.get(r);
+    if (v > maxVal) maxVal = v;
+  }
+  if (metricInfo.refLine && state.metric !== "throughput") maxVal = Math.max(maxVal, metricInfo.refLine * 1.08);
+  else maxVal = maxVal * 1.15 || 1;
+
+  const W = Math.max(760, shapes.length * Math.max(72, visibleKernels.length * 19 + 26));
+  const H = 340, padL = 62, padR = 24, padT = 22, padB = 68;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const groupW = plotW / Math.max(1, shapes.length);
+  const barGap = 3;
+  const usableW = Math.min(groupW * 0.78, visibleKernels.length * 28);
+  const barW = Math.max(6, (usableW - barGap * (visibleKernels.length - 1)) / Math.max(1, visibleKernels.length));
+
+  let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMid meet">`;
+  // Y gridlines
+  const ticks = 5;
+  for (let i = 0; i <= ticks; i++) {
+    const val = (maxVal / ticks) * i;
+    const y = padT + plotH - (val / maxVal) * plotH;
+    svg += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#1f2937" stroke-width="1"/>`;
+    svg += `<text x="${padL-8}" y="${y+4}" text-anchor="end" fill="#94a3b8" font-size="11" font-family="monospace">${val >= 100 ? val.toFixed(0) : val >= 10 ? val.toFixed(1) : val.toFixed(2)}</text>`;
+  }
+
+  // Reference line
+  if (metricInfo.refLine && metricInfo.refLine <= maxVal) {
+    const ry = padT + plotH - (metricInfo.refLine / maxVal) * plotH;
+    svg += `<line x1="${padL}" y1="${ry}" x2="${W-padR}" y2="${ry}" stroke="#38bdf8" stroke-dasharray="5,4" stroke-opacity="0.6" stroke-width="1.5"/>`;
+    svg += `<text x="${W-padR-4}" y="${ry-5}" text-anchor="end" fill="#38bdf8" font-size="10.5" font-family="monospace">${metricInfo.refLabel}</text>`;
+  }
+
+  // Bars
+  const rowMap = new Map();
+  rows.forEach(r => rowMap.set(`${r.shape}__${r.kernel}`, r));
+
+  shapes.forEach((sh, si) => {
+    const gx = padL + si * groupW + (groupW - (visibleKernels.length * barW + (visibleKernels.length - 1) * barGap)) / 2;
+    visibleKernels.forEach((k, ki) => {
+      const r = rowMap.get(`${sh}__${k}`);
+      if (!r) return;
+      const v = metricInfo.get(r);
+      const bh = Math.max(2, (v / maxVal) * plotH);
+      const x = gx + ki * (barW + barGap);
+      const y = padT + plotH - bh;
+      const col = kernelColor(k, tritonKernels);
+      const dataAttr = encodeURIComponent(JSON.stringify(r));
+      svg += `<rect class="bar-rect" data-row="${dataAttr}" x="${x}" y="${y}" width="${barW}" height="${bh}" rx="3" fill="${col}" fill-opacity="0.9" style="cursor:pointer"/>`;
+    });
+    const lx = padL + si * groupW + groupW / 2;
+    const label = fmtShape(sh);
+    const rotate = shapes.length > 7 ? `transform="rotate(-28 ${lx} ${padT+plotH+18})"` : "";
+    const anchor = shapes.length > 7 ? "end" : "middle";
+    svg += `<text x="${lx}" y="${padT+plotH+18}" text-anchor="${anchor}" ${rotate} fill="#cbd5e1" font-size="11" font-family="monospace">${label}</text>`;
+  });
+
+  svg += `</svg>`;
+  return { svg, subtitle: metricInfo.label };
+}
+
+function renderRooflineChart(sec, rows, tritonKernels) {
+  const peakTflops = state.primary.peaks[state.dtype] || (state.dtype === "float32" ? 30.3 : 121.0);
+  const peakBwTBs = (state.primary.bw || 300) / 1000.0; // TB/s -> TFLOPS = AI * TB/s
+  const ridge = peakTflops / peakBwTBs; // FLOPs / byte
+
+  const W = 540, H = 340, padL = 56, padR = 22, padT = 22, padB = 46;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const minAI = 0.25, maxAI = 2048;
+  const minTF = 0.03, maxTF = Math.max(peakTflops * 1.6, 180);
+
+  const sx = ai => padL + (Math.log10(ai) - Math.log10(minAI)) / (Math.log10(maxAI) - Math.log10(minAI)) * plotW;
+  const sy = tf => padT + plotH - (Math.log10(Math.max(tf, minTF)) - Math.log10(minTF)) / (Math.log10(maxTF) - Math.log10(minTF)) * plotH;
+
+  let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+  // Grid
+  [0.5, 2, 8, 32, 128, 512, 2048].forEach(ai => {
+    const x = sx(ai);
+    svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT+plotH}" stroke="#1f2937" stroke-width="1"/>`;
+    svg += `<text x="${x}" y="${padT+plotH+16}" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">${ai}</text>`;
+  });
+  [0.1, 1, 10, 30, 100].forEach(tf => {
+    if (tf > maxTF) return;
+    const y = sy(tf);
+    svg += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#1f2937" stroke-width="1"/>`;
+    svg += `<text x="${padL-8}" y="${y+4}" text-anchor="end" fill="#94a3b8" font-size="10.5" font-family="monospace">${tf}</text>`;
+  });
+
+  // Roofline ceiling polyline
+  const x0 = sx(minAI), y0 = sy(minAI * peakBwTBs);
+  const xr = sx(ridge), yr = sy(peakTflops);
+  const x1 = sx(maxAI), y1 = sy(peakTflops);
+  svg += `<polyline points="${x0},${y0} ${xr},${yr} ${x1},${y1}" fill="none" stroke="#f59e0b" stroke-width="2.2"/>`;
+  svg += `<line x1="${xr}" y1="${yr}" x2="${xr}" y2="${padT+plotH}" stroke="#f59e0b" stroke-dasharray="4,4" stroke-opacity="0.45"/>`;
+  svg += `<text x="${xr-6}" y="${yr-7}" text-anchor="end" fill="#fbbf24" font-size="10.5" font-family="monospace">Ridge ${ridge.toFixed(0)} F/B (${peakTflops} TF)</text>`;
+
+  // Data points
+  for (const r of rows) {
+    if (state.hiddenKernels.has(r.kernel) || (!state.showNaive && r.kernel.startsWith("naive."))) continue;
+    const ai = computeAI(sec, r.shape, r.dtype);
+    if (!ai || !r.tflops) continue;
+    const cx = sx(ai), cy = sy(r.tflops);
+    const col = kernelColor(r.kernel, tritonKernels);
+    const dataAttr = encodeURIComponent(JSON.stringify({ ...r, ai: +ai.toFixed(1) }));
+    const radius = r.kernel.startsWith("triton") ? 6 : 5;
+    svg += `<circle class="roof-pt" data-row="${dataAttr}" cx="${cx}" cy="${cy}" r="${radius}" fill="${col}" stroke="#090d16" stroke-width="1.5" style="cursor:pointer"/>`;
+  }
+
+  svg += `<text x="${padL + plotW/2}" y="${H-6}" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="monospace">Arithmetic Intensity (FLOPs / Byte) — log10</text>`;
+  svg += `<text x="14" y="${padT + plotH/2}" text-anchor="middle" transform="rotate(-90 14 ${padT + plotH/2})" fill="#94a3b8" font-size="11" font-family="monospace">TFLOPS (log10)</text>`;
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderKernelDetail(sec) {
+  const rows = (state.primary.sections[sec] || []).filter(r => r.dtype === state.dtype);
+  if (!rows.length) {
+    document.getElementById("mainContent").innerHTML = `<div class="card">No data for ${sec} (${state.dtype}).</div>`;
+    return;
+  }
+  const isGemm = rows[0].isGemm;
+  const kernels = [...new Set(rows.map(r => r.kernel))];
+  const tritonKernels = kernels.filter(k => k.startsWith("triton"));
+
+  // Compare lookup
+  const cmpMap = new Map();
+  if (state.compare && state.compare.sections[sec]) {
+    for (const r of state.compare.sections[sec]) {
+      if (r.dtype === state.dtype) cmpMap.set(`${r.shape}__${r.kernel}`, r);
+    }
+  }
+
+  const legendHtml = kernels
+    .filter(k => state.showNaive || !k.startsWith("naive."))
+    .map(k => {
+      const col = kernelColor(k, tritonKernels);
+      const off = state.hiddenKernels.has(k) ? "off" : "";
+      return `<span class="legend-item ${off}" data-k="${k}"><span class="swatch" style="background:${col}"></span>${k}</span>`;
+    }).join("");
+
+  const bar = renderGroupedBarChart(sec, rows, kernels, tritonKernels);
+  const chartsHtml = isGemm
+    ? `<div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">${sec} — Implementation Comparison</div><div class="card-sub">${bar.subtitle}</div></div>
+            <div class="legend">${legendHtml}</div>
+          </div>
+          <div class="chart-wrap">${bar.svg}</div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Roofline Plot (${state.primary.gpuName})</div><div class="card-sub">Log-log achieved TFLOPS vs Arithmetic Intensity</div></div>
+          </div>
+          <div class="chart-wrap">${renderRooflineChart(sec, rows, tritonKernels)}</div>
+        </div>
+      </div>`
+    : `<div class="card">
+        <div class="card-header">
+          <div><div class="card-title">${sec} — Implementation Comparison</div><div class="card-sub">${bar.subtitle}</div></div>
+          <div class="legend">${legendHtml}</div>
+        </div>
+        <div class="chart-wrap">${bar.svg}</div>
+      </div>`;
+
+  // Table rows
+  let tableRows = rows.filter(r => !state.hiddenKernels.has(r.kernel) && (state.showNaive || !r.kernel.startsWith("naive.")));
+  if (state.sortCol) {
+    const col = state.sortCol, dir = state.sortAsc ? 1 : -1;
+    tableRows = [...tableRows].sort((a, b) => {
+      const av = a[col] ?? -1, bv = b[col] ?? -1;
+      return typeof av === "string" ? av.localeCompare(bv) * dir : (av - bv) * dir;
+    });
+  }
+
+  const hasCmp = !!state.compare;
+  const tbody = tableRows.map(r => {
+    const cls = r.kernel.startsWith("triton") ? "row-triton" : r.kernel.startsWith("torch") ? "row-torch" : "row-naive";
+    let cmpCell = "";
+    if (hasCmp) {
+      const rb = cmpMap.get(`${r.shape}__${r.kernel}`);
+      if (rb) {
+        const speedup = r.ms / rb.ms;
+        const pct = (speedup - 1) * 100;
+        const dcls = pct >= 0 ? "delta-pos" : "delta-neg";
+        cmpCell = `<td class="num ${dcls}">${speedup.toFixed(2)}x (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)</td>`;
+      } else {
+        cmpCell = `<td class="num" style="color:var(--dim)">-</td>`;
+      }
+    }
+    return `<tr class="${cls}">
+      <td>${r.shape}</td>
+      <td>${r.kernel}</td>
+      <td class="num">${r.ms.toFixed(4)}</td>
+      ${isGemm ? `<td class="num">${r.tflops.toFixed(2)}</td>` : ""}
+      <td class="num">${r.gbps.toFixed(2)}</td>
+      <td class="num">${r.roof_pct.toFixed(1)}%</td>
+      <td class="num">${pctBadge(r.pct_torch)}</td>
+      <td><span class="${r.regime === 'compute' ? 'pill-cmp' : 'pill-bw'}">${r.regime}</span></td>
+      ${cmpCell}
+    </tr>`;
+  }).join("");
+
+  const tableHtml = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Detailed Results (${tableRows.length} rows)</div>
+        <div class="card-sub">Click column headers to sort</div>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr>
+            <th data-sort="shape">Shape</th>
+            <th data-sort="kernel">Kernel</th>
+            <th class="num" data-sort="ms">Latency (ms)</th>
+            ${isGemm ? `<th class="num" data-sort="tflops">TFLOPS</th>` : ""}
+            <th class="num" data-sort="gbps">GB/s</th>
+            <th class="num" data-sort="roof_pct">Roof %</th>
+            <th class="num" data-sort="pct_torch">% Torch</th>
+            <th data-sort="regime">Regime</th>
+            ${hasCmp ? `<th class="num">Run B vs A</th>` : ""}
+          </tr></thead>
+          <tbody>${tbody}</tbody>
+        </table>
+      </div>
+    </div>`;
+
+  document.getElementById("mainContent").innerHTML = chartsHtml + tableHtml;
+
+  // Bind legend toggles
+  document.querySelectorAll(".legend-item").forEach(el => {
+    el.onclick = () => {
+      const k = el.dataset.k;
+      if (state.hiddenKernels.has(k)) state.hiddenKernels.delete(k);
+      else state.hiddenKernels.add(k);
+      render();
+    };
+  });
+
+  // Bind sorting
+  document.querySelectorAll("th[data-sort]").forEach(th => {
+    th.onclick = () => {
+      const col = th.dataset.sort;
+      if (state.sortCol === col) state.sortAsc = !state.sortAsc;
+      else { state.sortCol = col; state.sortAsc = col === "ms"; }
+      render();
+    };
+  });
+
+  // Bind tooltips
+  document.querySelectorAll(".bar-rect, .roof-pt").forEach(el => {
+    el.onmousemove = evt => {
+      const r = JSON.parse(decodeURIComponent(el.dataset.row));
+      showTip(evt, `
+        <div class="tt-title">${r.kernel} — ${r.shape}</div>
+        <div class="tt-row"><span>Latency</span><b>${r.ms.toFixed(4)} ms</b></div>
+        ${r.tflops !== null ? `<div class="tt-row"><span>Throughput</span><b>${r.tflops.toFixed(2)} TFLOPS</b></div>` : ""}
+        <div class="tt-row"><span>Bandwidth</span><b>${r.gbps.toFixed(2)} GB/s</b></div>
+        <div class="tt-row"><span>Roofline %</span><b>${r.roof_pct.toFixed(1)}% (${r.regime})</b></div>
+        <div class="tt-row"><span>% vs PyTorch</span><b>${r.pct_torch !== null ? r.pct_torch.toFixed(1) + "%" : "-"}</b></div>
+        ${r.ai ? `<div class="tt-row"><span>Arith. Intensity</span><b>${r.ai} FLOPs/B</b></div>` : ""}
+      `);
+    };
+    el.onmouseleave = hideTip;
+  });
+}
+
+function render() {
+  renderHeaderAndKPIs();
+  renderControls();
+  if (state.activeTab === "overview") renderOverview();
+  else renderKernelDetail(state.activeTab);
+}
+
+// File pickers
+document.getElementById("filePrimary").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    state.primary = parseBenchmarkText(reader.result, f.name);
+    state.activeTab = "overview"; state.hiddenKernels.clear();
+    render();
+  };
+  reader.readAsText(f);
+};
+document.getElementById("fileCompare").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => { state.compare = parseBenchmarkText(reader.result, f.name); render(); };
+  reader.readAsText(f);
+};
+document.getElementById("btnClearCompare").onclick = () => {
+  state.compare = null;
+  document.getElementById("fileCompare").value = "";
+  render();
+};
+
+render();
+</script>
+</body>
+</html>

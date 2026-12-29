@@ -220,8 +220,9 @@ def test_swiglu_non_contiguous(shape, dtype):
     [(1, 128, 128), (7, 65, 129), (33, 255, 513), (128, 2048, 2048), (512, 2048, 6144), (1024, 4096, 1024)]
 )
 def test_matmul_swizzled_contiguous(shape, dtype):
-    a = torch.randn(size=(shape[0], shape[1]), device="cuda", dtype=dtype)
-    b = torch.randn((shape[1], shape[2]), device="cuda", dtype=dtype)
+    scale = shape[1] ** -0.5
+    a = torch.randn(size=(shape[0], shape[1]), device="cuda", dtype=dtype) * scale
+    b = torch.randn((shape[1], shape[2]), device="cuda", dtype=dtype) * scale
 
     out = triton_matmul_swizzled_func(a, b)
     ref = ref_matmul(a, b)

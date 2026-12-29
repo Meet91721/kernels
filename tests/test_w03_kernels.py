@@ -217,11 +217,21 @@ def test_swiglu_non_contiguous(shape, dtype):
 @pytest.mark.parametrize("dtype", DTYPES)
 @pytest.mark.parametrize(
     "shape",
-    [(1, 128, 128), (7, 65, 129), (33, 255, 513), (128, 2048, 2048), (512, 2048, 6144), (1024, 4096, 1024)]
+    [
+        (1, 128, 128),
+        (7, 65, 129),
+        (33, 255, 513),
+        (128, 2048, 2048),
+        (129, 255, 513),
+        (321, 513, 255),
+        (512, 2048, 6144),
+        (577, 128, 128),
+        (1024, 4096, 1024),
+    ],
 )
 def test_matmul_swizzled_contiguous(shape, dtype):
     scale = shape[1] ** -0.5
-    a = torch.randn(size=(shape[0], shape[1]), device="cuda", dtype=dtype) * scale
+    a = torch.randn(size=(shape[0], shape[1]), device="cuda", dtype=dtype)
     b = torch.randn((shape[1], shape[2]), device="cuda", dtype=dtype) * scale
 
     out = triton_matmul_swizzled_func(a, b)
@@ -233,15 +243,26 @@ def test_matmul_swizzled_contiguous(shape, dtype):
 @pytest.mark.parametrize("dtype", DTYPES)
 @pytest.mark.parametrize(
     "shape",
-    [(1, 128, 128), (7, 65, 129), (33, 255, 513), (128, 2048, 2048), (512, 2048, 6144), (1024, 4096, 1024)]
+    [
+        (1, 128, 128),
+        (7, 65, 129),
+        (33, 255, 513),
+        (128, 2048, 2048),
+        (129, 255, 513),
+        (321, 513, 255),
+        (512, 2048, 6144),
+        (577, 128, 128),
+        (1024, 4096, 1024),
+    ],
 )
 def test_matmul_swizzled_non_contiguous(shape, dtype):
     M, K, N = shape
     atol, rtol = TOLS[dtype]
+    scale = shape[1] ** -0.5
 
     # Case 1: Transposed B (NT layout, e.g. X @ W.T -> b.stride == (1, K))
     a = torch.randn((M, K), device="cuda", dtype=dtype)
-    b_t = torch.randn((N, K), device="cuda", dtype=dtype).T
+    b_t = (torch.randn((N, K), device="cuda", dtype=dtype) * scale).T
     assert not b_t.is_contiguous() and b_t.stride() == (1, K)
     out = triton_matmul_swizzled_func(a, b_t)
     assert out.shape == (M, N) and out.dtype == dtype
@@ -249,7 +270,7 @@ def test_matmul_swizzled_non_contiguous(shape, dtype):
 
     # Case 2: Transposed A (TN) and both transposed (TT)
     a_t = torch.randn((K, M), device="cuda", dtype=dtype).T
-    b = torch.randn((K, N), device="cuda", dtype=dtype)
+    b = torch.randn((K, N), device="cuda", dtype=dtype) * scale
     if M > 1:
         assert not a_t.is_contiguous() and a_t.stride() == (1, M)
     out_tn = triton_matmul_swizzled_func(a_t, b)
@@ -262,7 +283,7 @@ def test_matmul_swizzled_non_contiguous(shape, dtype):
 
     # Case 3: Outer-strided views (column slice on A, row-strided slice on B)
     a_slice = torch.randn((M, K * 2), device="cuda", dtype=dtype)[:, :K]
-    b_slice = torch.randn((K * 2, N), device="cuda", dtype=dtype)[::2, :]
+    b_slice = (torch.randn((K * 2, N), device="cuda", dtype=dtype) * scale)[::2, :]
     assert a_slice.stride() == (2 * K, 1)
     assert not b_slice.is_contiguous() and b_slice.stride() == (2 * N, 1)
     out_slice = triton_matmul_swizzled_func(a_slice, b_slice)
@@ -271,7 +292,7 @@ def test_matmul_swizzled_non_contiguous(shape, dtype):
 
     # Case 4: Strided along both dims on A and B (inner stride == 2)
     a_strided = torch.randn((M * 2, K * 2), device="cuda", dtype=dtype)[::2, ::2]
-    b_strided = torch.randn((K * 2, N * 2), device="cuda", dtype=dtype)[::2, ::2]
+    b_strided = (torch.randn((K * 2, N * 2), device="cuda", dtype=dtype) * scale)[::2, ::2]
     assert not a_strided.is_contiguous() and a_strided.stride() == (4 * K, 2)
     assert not b_strided.is_contiguous() and b_strided.stride() == (4 * N, 2)
     out_strided = triton_matmul_swizzled_func(a_strided, b_strided)

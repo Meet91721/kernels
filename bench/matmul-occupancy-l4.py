@@ -104,11 +104,11 @@ def check_l4_power_clock(label: str, fn, achieved_tflops: float, nominal_peak_tf
 analysis = []
 if __name__ == "__main__":
     shapes = [
-        (1,    2048, 6144),
-        (16,   2048, 6144),
-        (512,  2048, 6144),
-        (2048, 2048, 2048),
-        (4096, 4096, 4096),
+        (1,    2048, 6144),  # batch-1 decode (BW-bound, wave underutilization)
+        (16,   2048, 6144),  # small-batch decode (BW-bound)
+        (512,  2048, 6144),  # prefill near L4 ridge point (your 128.5% cuBLAS shape)
+        (2048, 2048, 2048),  # square compute-bound (your 64.04 TFLOPS peak)
+        (4096, 4096, 4096),  # sustained compute-bound (triggers 72W TDP throttling)
     ]
     dtypes = [torch.bfloat16, torch.float16, torch.float32]
 
@@ -177,9 +177,9 @@ if __name__ == "__main__":
                     })
                     continue
 
-                n_regs = compiled_fn.n_regs
-                n_spills = compiled_fn.n_spills
-                smem = compiled_fn.metadata.shared
+                n_regs = compiled_fn.n_regs # registers per thread
+                n_spills = compiled_fn.n_spills # spilled registers per thread to the VRAM
+                smem = compiled_fn.metadata.shared # smem bytes per CTA
 
                 # Hardware allocates registers per warp in 256-register chunks
                 regs_per_warp = ((n_regs * props.warp_size + 255) // 256) * 256
@@ -190,12 +190,12 @@ if __name__ == "__main__":
                 by_warps = max_warps_per_sm // cfg.num_warps
 
                 # L4 has 58 SMs; each SM supports up to 48 warps and 24 active CTAs
-                limiter, active_ctas = min(
+                limiter, active_ctas = min(  # No. of active CTAs per SM
                     [("regs", by_regs), ("smem", by_smem), ("warps", by_warps), ("hw24", max_ctas_hw)],
                     key=lambda x: x[1],
                 )
-                occupancy = (active_ctas * cfg.num_warps) / max_warps_per_sm * 100.0
-                waves = grid_ctas / (num_sms * active_ctas)
+                occupancy = (active_ctas * cfg.num_warps) / max_warps_per_sm * 100.0  # 48 is the maximum number of warps that are allowed per SM in the L4
+                waves = grid_ctas / (num_sms * active_ctas)       # 58 is the number of SMs in the L4
                 pct_cublas = (cublas_ms[(dtype, shape)] / ms) * 100.0
                 last_valid = (n_regs, n_spills, smem, occupancy, limiter)
 
@@ -225,6 +225,10 @@ if __name__ == "__main__":
                 })
                 print(f"{waves=:.2f}, {active_ctas=}, {limiter=}, {pct_cublas=:.1f}%")
 
+            # The below things do not change with the shape, they are dependent on config and dtype
+            # all of them are per thread or per CTA.
+            # and number of the threads/CTA is defined by the config
+            # This is reason they are not dependent on the shape
             if last_valid is not None:
                 n_regs, n_spills, smem, occupancy, limiter = last_valid
                 print(f"{n_regs=}, {n_spills=}, {smem=}, {occupancy=:.1f}%, {limiter=}")

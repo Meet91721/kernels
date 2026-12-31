@@ -1,0 +1,536 @@
+BM: 16, BN: 64, BK: 32, GROUP_SIZE_M: 8, num_warps: 4, num_ctas: 1, num_stages: 3, maxnreg: None, ir_override: None
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.17, active_ctas=10, limiter='regs', pct_cublas=103.6%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.17, active_ctas=10, limiter='regs', pct_cublas=100.7%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=5.30, active_ctas=10, limiter='regs', pct_cublas=52.9%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=7.06, active_ctas=10, limiter='regs', pct_cublas=37.0%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=28.25, active_ctas=10, limiter='regs', pct_cublas=29.9%
+n_regs=46, n_spills=0, smem=10240, occupancy=83.3%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.17, active_ctas=10, limiter='regs', pct_cublas=103.6%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.17, active_ctas=10, limiter='regs', pct_cublas=101.4%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=5.30, active_ctas=10, limiter='regs', pct_cublas=52.1%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=7.06, active_ctas=10, limiter='regs', pct_cublas=37.7%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=28.25, active_ctas=10, limiter='regs', pct_cublas=34.7%
+n_regs=46, n_spills=0, smem=10240, occupancy=83.3%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='smem', pct_cublas=101.5%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='smem', pct_cublas=113.9%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=10.59, active_ctas=5, limiter='smem', pct_cublas=46.2%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=14.12, active_ctas=5, limiter='smem', pct_cublas=51.9%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=56.50, active_ctas=5, limiter='smem', pct_cublas=45.2%
+n_regs=48, n_spills=0, smem=20480, occupancy=41.7%, limiter='smem'
+BM: 16, BN: 128, BK: 32, GROUP_SIZE_M: 8, num_warps: 4, num_ctas: 1, num_stages: 3, maxnreg: None, ir_override: None
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.17, active_ctas=5, limiter='smem', pct_cublas=105.9%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.17, active_ctas=5, limiter='smem', pct_cublas=103.7%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=5.30, active_ctas=5, limiter='smem', pct_cublas=56.5%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=7.06, active_ctas=5, limiter='smem', pct_cublas=42.6%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=28.25, active_ctas=5, limiter='smem', pct_cublas=34.2%
+n_regs=64, n_spills=0, smem=18432, occupancy=41.7%, limiter='smem'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.17, active_ctas=5, limiter='smem', pct_cublas=106.7%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.17, active_ctas=5, limiter='smem', pct_cublas=103.7%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=5.30, active_ctas=5, limiter='smem', pct_cublas=55.7%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=7.06, active_ctas=5, limiter='smem', pct_cublas=42.0%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=28.25, active_ctas=5, limiter='smem', pct_cublas=40.0%
+n_regs=64, n_spills=0, smem=18432, occupancy=41.7%, limiter='smem'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.41, active_ctas=2, limiter='smem', pct_cublas=101.9%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.41, active_ctas=2, limiter='smem', pct_cublas=113.9%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=13.24, active_ctas=2, limiter='smem', pct_cublas=54.3%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=17.66, active_ctas=2, limiter='smem', pct_cublas=60.1%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=70.62, active_ctas=2, limiter='smem', pct_cublas=51.4%
+n_regs=80, n_spills=0, smem=36864, occupancy=16.7%, limiter='smem'
+BM: 64, BN: 64, BK: 32, GROUP_SIZE_M: 8, num_warps: 4, num_ctas: 1, num_stages: 3, maxnreg: None, ir_override: None
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='regs', pct_cublas=103.6%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='regs', pct_cublas=100.8%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=2.65, active_ctas=5, limiter='regs', pct_cublas=113.2%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=3.53, active_ctas=5, limiter='regs', pct_cublas=85.3%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=14.12, active_ctas=5, limiter='regs', pct_cublas=65.1%
+n_regs=87, n_spills=0, smem=16384, occupancy=41.7%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='regs', pct_cublas=104.2%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='regs', pct_cublas=101.4%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=2.65, active_ctas=5, limiter='regs', pct_cublas=110.9%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=3.53, active_ctas=5, limiter='regs', pct_cublas=85.9%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=14.12, active_ctas=5, limiter='regs', pct_cublas=75.1%
+n_regs=87, n_spills=0, smem=16384, occupancy=41.7%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.55, active_ctas=3, limiter='smem', pct_cublas=100.7%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.55, active_ctas=3, limiter='smem', pct_cublas=113.1%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=4.41, active_ctas=3, limiter='smem', pct_cublas=78.5%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=5.89, active_ctas=3, limiter='smem', pct_cublas=82.2%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=23.54, active_ctas=3, limiter='smem', pct_cublas=78.8%
+n_regs=96, n_spills=0, smem=32768, occupancy=25.0%, limiter='smem'
+BM: 64, BN: 64, BK: 32, GROUP_SIZE_M: 8, num_warps: 4, num_ctas: 1, num_stages: 2, maxnreg: None, ir_override: None
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='regs', pct_cublas=102.1%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='regs', pct_cublas=100.0%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=2.65, active_ctas=5, limiter='regs', pct_cublas=106.7%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=3.53, active_ctas=5, limiter='regs', pct_cublas=80.1%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=14.12, active_ctas=5, limiter='regs', pct_cublas=65.5%
+n_regs=92, n_spills=0, smem=8192, occupancy=41.7%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='regs', pct_cublas=102.2%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='regs', pct_cublas=100.0%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=2.65, active_ctas=5, limiter='regs', pct_cublas=105.0%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=3.53, active_ctas=5, limiter='regs', pct_cublas=79.9%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=14.12, active_ctas=5, limiter='regs', pct_cublas=76.4%
+n_regs=92, n_spills=0, smem=8192, occupancy=41.7%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='regs', pct_cublas=98.6%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.33, active_ctas=5, limiter='regs', pct_cublas=111.1%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=2.65, active_ctas=5, limiter='regs', pct_cublas=81.1%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=3.53, active_ctas=5, limiter='regs', pct_cublas=83.7%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=14.12, active_ctas=5, limiter='regs', pct_cublas=78.6%
+n_regs=96, n_spills=0, smem=16384, occupancy=41.7%, limiter='regs'
+BM: 128, BN: 64, BK: 32, GROUP_SIZE_M: 8, num_warps: 4, num_ctas: 1, num_stages: 3, maxnreg: None, ir_override: None
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.55, active_ctas=3, limiter='regs', pct_cublas=102.9%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.55, active_ctas=3, limiter='regs', pct_cublas=100.7%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=2.21, active_ctas=3, limiter='regs', pct_cublas=128.1%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=2.94, active_ctas=3, limiter='regs', pct_cublas=107.4%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=11.77, active_ctas=3, limiter='regs', pct_cublas=72.6%
+n_regs=159, n_spills=0, smem=24576, occupancy=25.0%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.55, active_ctas=3, limiter='regs', pct_cublas=103.6%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.55, active_ctas=3, limiter='regs', pct_cublas=100.7%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=2.21, active_ctas=3, limiter='regs', pct_cublas=126.7%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=2.94, active_ctas=3, limiter='regs', pct_cublas=107.7%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=11.77, active_ctas=3, limiter='regs', pct_cublas=84.3%
+n_regs=159, n_spills=0, smem=24576, occupancy=25.0%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.83, active_ctas=2, limiter='smem', pct_cublas=99.6%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.83, active_ctas=2, limiter='smem', pct_cublas=111.5%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=3.31, active_ctas=2, limiter='smem', pct_cublas=76.6%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=4.41, active_ctas=2, limiter='smem', pct_cublas=79.8%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=17.66, active_ctas=2, limiter='smem', pct_cublas=83.8%
+n_regs=168, n_spills=2, smem=49152, occupancy=16.7%, limiter='smem'
+BM: 128, BN: 64, BK: 32, GROUP_SIZE_M: 8, num_warps: 4, num_ctas: 1, num_stages: 4, maxnreg: None, ir_override: None
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.83, active_ctas=2, limiter='smem', pct_cublas=101.4%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.83, active_ctas=2, limiter='smem', pct_cublas=99.3%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=3.31, active_ctas=2, limiter='smem', pct_cublas=129.3%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=4.41, active_ctas=2, limiter='smem', pct_cublas=105.2%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=17.66, active_ctas=2, limiter='smem', pct_cublas=73.8%
+n_regs=159, n_spills=0, smem=36864, occupancy=16.7%, limiter='smem'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.83, active_ctas=2, limiter='smem', pct_cublas=102.9%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.83, active_ctas=2, limiter='smem', pct_cublas=99.3%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=3.31, active_ctas=2, limiter='smem', pct_cublas=132.9%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=4.41, active_ctas=2, limiter='smem', pct_cublas=104.7%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=17.66, active_ctas=2, limiter='smem', pct_cublas=79.5%
+n_regs=159, n_spills=0, smem=36864, occupancy=16.7%, limiter='smem'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=1.66, active_ctas=1, limiter='smem', pct_cublas=100.0%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=1.66, active_ctas=1, limiter='smem', pct_cublas=107.2%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=6.62, active_ctas=1, limiter='smem', pct_cublas=74.8%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=8.83, active_ctas=1, limiter='smem', pct_cublas=79.4%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=35.31, active_ctas=1, limiter='smem', pct_cublas=78.9%
+n_regs=168, n_spills=2, smem=73728, occupancy=8.3%, limiter='smem'
+BM: 128, BN: 128, BK: 32, GROUP_SIZE_M: 8, num_warps: 8, num_ctas: 1, num_stages: 3, maxnreg: None, ir_override: None
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='regs', pct_cublas=105.1%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='regs', pct_cublas=103.7%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=3.31, active_ctas=1, limiter='regs', pct_cublas=124.6%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=4.41, active_ctas=1, limiter='regs', pct_cublas=101.2%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=17.66, active_ctas=1, limiter='regs', pct_cublas=83.7%
+n_regs=166, n_spills=0, smem=32768, occupancy=16.7%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='regs', pct_cublas=105.9%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='regs', pct_cublas=102.9%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=3.31, active_ctas=1, limiter='regs', pct_cublas=123.3%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=4.41, active_ctas=1, limiter='regs', pct_cublas=101.5%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=17.66, active_ctas=1, limiter='regs', pct_cublas=97.7%
+n_regs=166, n_spills=0, smem=32768, occupancy=16.7%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='regs', pct_cublas=100.7%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='regs', pct_cublas=113.1%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=3.31, active_ctas=1, limiter='regs', pct_cublas=81.3%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=4.41, active_ctas=1, limiter='regs', pct_cublas=86.6%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=17.66, active_ctas=1, limiter='regs', pct_cublas=90.2%
+n_regs=190, n_spills=0, smem=65536, occupancy=16.7%, limiter='regs'
+BM: 128, BN: 128, BK: 64, GROUP_SIZE_M: 8, num_warps: 8, num_ctas: 1, num_stages: 3, maxnreg: None, ir_override: None
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='regs', pct_cublas=102.1%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='regs', pct_cublas=100.7%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=3.31, active_ctas=1, limiter='regs', pct_cublas=131.1%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=4.41, active_ctas=1, limiter='regs', pct_cublas=103.2%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=17.66, active_ctas=1, limiter='regs', pct_cublas=86.8%
+n_regs=174, n_spills=0, smem=65536, occupancy=16.7%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='regs', pct_cublas=102.9%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='regs', pct_cublas=100.7%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=3.31, active_ctas=1, limiter='regs', pct_cublas=129.7%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=4.41, active_ctas=1, limiter='regs', pct_cublas=102.5%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=17.66, active_ctas=1, limiter='regs', pct_cublas=99.7%
+n_regs=174, n_spills=0, smem=65536, occupancy=16.7%, limiter='regs'
+----------------------------------------------------------------
+(1, 2048, 6144)
+SKIPPED (OOR: shared memory)
+----------------------------------------------------------------
+(16, 2048, 6144)
+SKIPPED (OOR: shared memory)
+----------------------------------------------------------------
+(512, 2048, 6144)
+SKIPPED (OOR: shared memory)
+----------------------------------------------------------------
+(2048, 2048, 2048)
+SKIPPED (OOR: shared memory)
+----------------------------------------------------------------
+(4096, 4096, 4096)
+SKIPPED (OOR: shared memory)
+BM: 64, BN: 128, BK: 64, GROUP_SIZE_M: 8, num_warps: 4, num_ctas: 1, num_stages: 3, maxnreg: None, ir_override: None
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.41, active_ctas=2, limiter='smem', pct_cublas=103.6%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.41, active_ctas=2, limiter='smem', pct_cublas=101.4%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=3.31, active_ctas=2, limiter='smem', pct_cublas=131.7%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=4.41, active_ctas=2, limiter='smem', pct_cublas=105.7%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=17.66, active_ctas=2, limiter='smem', pct_cublas=83.8%
+n_regs=168, n_spills=0, smem=49152, occupancy=16.7%, limiter='smem'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.41, active_ctas=2, limiter='smem', pct_cublas=103.6%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.41, active_ctas=2, limiter='smem', pct_cublas=101.4%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=3.31, active_ctas=2, limiter='smem', pct_cublas=131.0%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=4.41, active_ctas=2, limiter='smem', pct_cublas=106.4%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=17.66, active_ctas=2, limiter='smem', pct_cublas=98.4%
+n_regs=168, n_spills=0, smem=49152, occupancy=16.7%, limiter='smem'
+----------------------------------------------------------------
+(1, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='smem', pct_cublas=97.9%
+----------------------------------------------------------------
+(16, 2048, 6144)
+waves=0.83, active_ctas=1, limiter='smem', pct_cublas=109.9%
+----------------------------------------------------------------
+(512, 2048, 6144)
+waves=6.62, active_ctas=1, limiter='smem', pct_cublas=70.7%
+----------------------------------------------------------------
+(2048, 2048, 2048)
+waves=8.83, active_ctas=1, limiter='smem', pct_cublas=72.2%
+----------------------------------------------------------------
+(4096, 4096, 4096)
+waves=35.31, active_ctas=1, limiter='smem', pct_cublas=74.8%
+n_regs=254, n_spills=0, smem=98304, occupancy=8.3%, limiter='smem'
+
+=== Live Power / Clock Audit (Triton BF16 4096^3 {'BM': 128, 'BN': 128, 'BK': 64, 'GROUP_SIZE_M': 8}, 2.0s sustained) ===
+clocks.current.graphics [MHz], clocks.max.graphics [MHz], power.draw [W], power.limit [W], clocks_event_reasons.sw_power_cap
+1875 MHz, 2040 MHz, 54.69 W, 72.00 W, Active
+1125 MHz, 2040 MHz, 56.29 W, 72.00 W, Active
+1155 MHz, 2040 MHz, 57.35 W, 72.00 W, Active
+1080 MHz, 2040 MHz, 58.05 W, 72.00 W, Active
+1095 MHz, 2040 MHz, 58.65 W, 72.00 W, Active
+1125 MHz, 2040 MHz, 73.25 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 73.41 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 73.40 W, 72.00 W, Active
+1155 MHz, 2040 MHz, 73.17 W, 72.00 W, Active
+1095 MHz, 2040 MHz, 72.89 W, 72.00 W, Active
+1155 MHz, 2040 MHz, 72.97 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 73.06 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 72.21 W, 72.00 W, Active
+1125 MHz, 2040 MHz, 71.96 W, 72.00 W, Active
+1110 MHz, 2040 MHz, 72.08 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 72.31 W, 72.00 W, Active
+1155 MHz, 2040 MHz, 72.36 W, 72.00 W, Active
+1155 MHz, 2040 MHz, 72.35 W, 72.00 W, Active
+1110 MHz, 2040 MHz, 72.18 W, 72.00 W, Active
+1155 MHz, 2040 MHz, 71.78 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 72.21 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 72.25 W, 72.00 W, Active
+1110 MHz, 2040 MHz, 71.85 W, 72.00 W, Active
+1110 MHz, 2040 MHz, 71.68 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 71.53 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 71.66 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 71.60 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 71.67 W, 72.00 W, Active
+1125 MHz, 2040 MHz, 71.64 W, 72.00 W, Active
+1155 MHz, 2040 MHz, 71.29 W, 72.00 W, Active
+1125 MHz, 2040 MHz, 71.79 W, 72.00 W, Active
+1125 MHz, 2040 MHz, 71.18 W, 72.00 W, Active
+1110 MHz, 2040 MHz, 71.22 W, 72.00 W, Active
+1110 MHz, 2040 MHz, 71.35 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 71.61 W, 72.00 W, Active
+1125 MHz, 2040 MHz, 71.84 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 71.61 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 71.92 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 71.63 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 71.88 W, 72.00 W, Active
+1110 MHz, 2040 MHz, 71.69 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 71.76 W, 72.00 W, Active
+1140 MHz, 2040 MHz, 71.79 W, 72.00 W, Active
+1110 MHz, 2040 MHz, 71.84 W, 72.00 W, Active
+Steady-state median: 1140/2040 MHz, 71.8 W | Effective Peak: 67.6 TFLOPS | Achieved: 62.51 TFLOPS (92.5% of sustained peak)
+
+=== Live Power / Clock Audit (cuBLAS BF16 4096^3, 2.0s sustained) ===
+clocks.current.graphics [MHz], clocks.max.graphics [MHz], power.draw [W], power.limit [W], clocks_event_reasons.sw_power_cap
+1650 MHz, 2040 MHz, 71.71 W, 72.00 W, Active
+1065 MHz, 2040 MHz, 67.46 W, 72.00 W, Active
+1050 MHz, 2040 MHz, 67.86 W, 72.00 W, Active
+1035 MHz, 2040 MHz, 67.83 W, 72.00 W, Active
+1035 MHz, 2040 MHz, 67.87 W, 72.00 W, Active
+1050 MHz, 2040 MHz, 68.15 W, 72.00 W, Active
+1050 MHz, 2040 MHz, 68.75 W, 72.00 W, Active
+1050 MHz, 2040 MHz, 69.33 W, 72.00 W, Active
+945 MHz, 2040 MHz, 69.55 W, 72.00 W, Active
+960 MHz, 2040 MHz, 69.31 W, 72.00 W, Active
+945 MHz, 2040 MHz, 69.29 W, 72.00 W, Active
+945 MHz, 2040 MHz, 73.25 W, 72.00 W, Active
+975 MHz, 2040 MHz, 72.79 W, 72.00 W, Active
+1020 MHz, 2040 MHz, 72.50 W, 72.00 W, Active
+1005 MHz, 2040 MHz, 72.42 W, 72.00 W, Active
+1035 MHz, 2040 MHz, 72.29 W, 72.00 W, Active
+1035 MHz, 2040 MHz, 72.22 W, 72.00 W, Active
+975 MHz, 2040 MHz, 72.15 W, 72.00 W, Active
+960 MHz, 2040 MHz, 71.80 W, 72.00 W, Active
+960 MHz, 2040 MHz, 71.39 W, 72.00 W, Active
+960 MHz, 2040 MHz, 71.54 W, 72.00 W, Active
+960 MHz, 2040 MHz, 71.53 W, 72.00 W, Active
+990 MHz, 2040 MHz, 71.60 W, 72.00 W, Active
+1005 MHz, 2040 MHz, 71.72 W, 72.00 W, Active
+1005 MHz, 2040 MHz, 71.93 W, 72.00 W, Active
+1050 MHz, 2040 MHz, 72.00 W, 72.00 W, Active
+1005 MHz, 2040 MHz, 72.19 W, 72.00 W, Active
+975 MHz, 2040 MHz, 72.10 W, 72.00 W, Active
+990 MHz, 2040 MHz, 71.87 W, 72.00 W, Active
+960 MHz, 2040 MHz, 71.96 W, 72.00 W, Active
+960 MHz, 2040 MHz, 71.98 W, 72.00 W, Active
+975 MHz, 2040 MHz, 71.89 W, 72.00 W, Active
+990 MHz, 2040 MHz, 71.96 W, 72.00 W, Active
+1005 MHz, 2040 MHz, 72.10 W, 72.00 W, Active
+1005 MHz, 2040 MHz, 72.33 W, 72.00 W, Active
+1035 MHz, 2040 MHz, 72.32 W, 72.00 W, Active
+990 MHz, 2040 MHz, 72.32 W, 72.00 W, Active
+1005 MHz, 2040 MHz, 72.24 W, 72.00 W, Active
+975 MHz, 2040 MHz, 72.22 W, 72.00 W, Active
+975 MHz, 2040 MHz, 72.19 W, 72.00 W, Active
+960 MHz, 2040 MHz, 72.12 W, 72.00 W, Active
+975 MHz, 2040 MHz, 72.11 W, 72.00 W, Active
+990 MHz, 2040 MHz, 72.27 W, 72.00 W, Active
+1020 MHz, 2040 MHz, 72.35 W, 72.00 W, Active
+Steady-state median: 990/2040 MHz, 72.0 W | Effective Peak: 58.7 TFLOPS | Achieved: 72.04 TFLOPS (122.7% of sustained peak)

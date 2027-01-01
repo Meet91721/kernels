@@ -1,4 +1,4 @@
-import torch, triton, csv
+import torch, triton, csv, math
 from kernels.triton_kernels.matmul_swizzled import triton_matmul
 from kernels.helpers.bench import do_bench_gemm, get_gpu_mem_specs
 
@@ -67,9 +67,21 @@ if __name__ == "__main__":
                 n_spills = compiled_fn.n_spills # spilled registers per thread to the VRAM
                 smem = compiled_fn.metadata.shared # smem bytes per CTA
 
-                regs_per_cta = n_regs * cfg.num_warps * 32
+                # The calculation for he regs_per_cta is not as easy as this:
+                # regs_per_warp = n_regs * 32
+                # regs_per_cta = regs_per_warp * cfg.num_warps
 
-                by_regs = 65536 // regs_per_cta if regs_per_cta else 24
+                # regs are always allocated in a group of 256
+                regs_per_warp = math.ceil(n_regs * 32 / 256) * 256
+
+                # The below is also not exactly correct, since the registers are divided into 4 warp scheduler.
+                # So per scheduler there will be 65536 / 4 registers, where 65536 is the total number of registers per SM
+                # now based on this the max number of warps per sub part (per scheduler) will be:
+                warps_per_subpart = min(16384 // regs_per_warp, 12) if regs_per_warp else 12
+                # the 12 in the above is the max number of warps per subpart
+
+                # Thus the max warps by regs will be 4 * warps_per_subpart
+                by_regs = (warps_per_subpart * 4) // cfg.num_warps
                 by_smem = (99 * 1024) // smem if smem > 0 else 24
                 by_warps = (48) // cfg.num_warps
 
@@ -94,19 +106,41 @@ if __name__ == "__main__":
                     "skipped": skipped
                 }
                 analysis.append(curr_analysis)
-                print(f"{waves=}")
-                print(f"{active_ctas=}")
+                # print(f"{waves=}")
+                # print(f"{active_ctas=}")
             # The below things do not change with the shape, they are dependent on config and dtype
             # all of them are per thread or per CTA.
             # and number of the threads/CTA is defined by the config
             # This is reason they are not dependent on the shape
-            print(f"{n_regs=}")
-            print(f"{n_spills=}")
-            print(f"{smem=}")
-            print(f"{occupancy=}")
+            # Note that this cannot be completely true
+            # Triton compiles the kernels based on the following:
+            # If the values (which are not tl.constexpr) passed in are they 1 or multiple of 16 or the remaining things
+            # So, in our case there will be 2 different kernels, one when M == 1 and another for the other values of M which are multiple of 16
+            # When M == 1, triton does some optimization and may skip some variables/instructions which we might have introduced and hence the
+            # following values are not guaranteed to be remain same for different compiled kernel
+            # print(f"{n_regs=}")
+            # print(f"{n_spills=}")
+            # print(f"{smem=}")
+            # print(f"{occupancy=}")
 
-with open("output.csv", "w", newline="", encoding="utf-8") as f:
-    writer = csv.DictWriter(f, fieldnames=analysis[0].keys())
-    writer.writeheader()
-    writer.writerows(analysis)
+FIELDNAMES = [
+    "shape",
+    "config",
+    "dtype",
+    "num_stages",
+    "num_warps",
+    "waves",
+    "active_ctas",
+    "n_regs",
+    "n_spills",
+    "smem",
+    "occupancy",
+    "ms", "tflops", "gbps", "roofline", "regime",
+    "skipped"
+]
+if __name__ == "__main__":
+    with open("output.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
+        writer.writeheader()
+        writer.writerows(analysis)
 

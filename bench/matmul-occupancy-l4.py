@@ -1,12 +1,12 @@
 import torch, triton, csv, math
+import pynvml, time
 from kernels.triton_kernels.matmul_swizzled import triton_matmul
 from kernels.helpers.bench import do_bench_gemm, get_gpu_mem_specs
 
-def triton_matmul_swizzled_func(a:torch.Tensor, b:torch.Tensor, cfg):
+def triton_matmul_swizzled_func(a:torch.Tensor, b:torch.Tensor, out:torch.Tensor, cfg):
     M, K = a.shape
     K, N = b.shape
     grid = lambda meta: (triton.cdiv(M, meta["BM"]) * triton.cdiv(N, meta["BN"]),)
-    out = torch.empty((M, N), device=a.device, dtype=a.dtype)
     triton_matmul.fn[grid](a, b, out, M, K, N,
                         a.stride(0), a.stride(1), b.stride(0), b.stride(1), out.stride(0), out.stride(1),
                         **cfg.kwargs, num_stages=cfg.num_stages, num_warps=cfg.num_warps
@@ -15,6 +15,25 @@ def triton_matmul_swizzled_func(a:torch.Tensor, b:torch.Tensor, cfg):
 
 analysis = []
 if __name__ == "__main__":
+    try:
+        pynvml.nvmlInit()
+        handle = pynvml.nvmlDeviceGetHandleByIndex(0)
+        print(handle)
+        power_limit_w = pynvml.nvmlDeviceGetPowerManagementLimit(handle) / 1000
+        print("power in watts:", power_limit_w)
+        max_sm_clock_mhz = pynvml.nvmlDeviceGetMaxClockInfo(handle, pynvml.NVML_CLOCK_SM)
+        print("clock speed in MHz:", max_sm_clock_mhz)
+        torch.cuda.synchronize()
+        e0 = pynvml.nvmlDeviceGetTotalEnergyConsumption(handle=handle)
+        t0 = time.perf_counter()
+        time.sleep(1.0)
+        e1 = pynvml.nvmlDeviceGetTotalEnergyConsumption(handle=handle)
+        t1 = time.perf_counter()
+        idle_power_w = ((e1-e0) / 1000.0) / (t1 - t0)
+        print(idle_power_w)
+    finally:
+        pynvml.nvmlShutdown()
+        exit(0)
     shapes = [
         (1,    2048, 6144),  # batch-1 decode (BW-bound, wave underutilization)
         (16,   2048, 6144),  # small-batch decode (BW-bound)
@@ -23,21 +42,18 @@ if __name__ == "__main__":
         (4096, 4096, 4096),  # sustained compute-bound (triggers 72W TDP throttling)
     ]
     dtypes = [torch.bfloat16, torch.float16, torch.float32] 
+    gpu_info = get_gpu_mem_specs()
+    peak_tflops_map = gpu_info["peak_tflops"]
     for cfg in triton_matmul.configs:
-        print(cfg)
         for dtype in dtypes:
             for shape in shapes:
-                print("--" * 32)
-                print(shape)
                 M, K, N = shape
                 a = torch.randn((M, K), device="cuda", dtype=dtype)
                 b = torch.randn((K, N), device="cuda", dtype=dtype)
                 c = torch.empty((M, N), device=a.device, dtype=a.dtype)
-                matmul_func = lambda: triton_matmul_swizzled_func(a, b, cfg)
+                matmul_func = lambda: triton_matmul_swizzled_func(a, b, c, cfg)
                 flops = 2 * M * K * N
                 total_bytes = (M * K + K * N + M * N) * a.element_size()
-                gpu_info = get_gpu_mem_specs()
-                peak_tflops_map = gpu_info["peak_tflops"]
                 peak_tflops = peak_tflops_map[dtype]
                 grid = lambda meta: (triton.cdiv(M, meta['BM']) * triton.cdiv(N, meta['BN']), )
                 skipped = False
@@ -60,7 +76,6 @@ if __name__ == "__main__":
                         "skipped": skipped
                     }
                     analysis.append(curr_analysis)
-                    print("DONE!!")
                     continue
 
                 n_regs = compiled_fn.n_regs # registers per thread
@@ -123,24 +138,22 @@ if __name__ == "__main__":
             # print(f"{smem=}")
             # print(f"{occupancy=}")
 
-FIELDNAMES = [
-    "shape",
-    "config",
-    "dtype",
-    "num_stages",
-    "num_warps",
-    "waves",
-    "active_ctas",
-    "n_regs",
-    "n_spills",
-    "smem",
-    "occupancy",
-    "ms", "tflops", "gbps", "roofline", "regime",
-    "skipped"
-]
-if __name__ == "__main__":
+    FIELDNAMES = [
+        "shape",
+        "config",
+        "dtype",
+        "num_stages",
+        "num_warps",
+        "waves",
+        "active_ctas",
+        "n_regs",
+        "n_spills",
+        "smem",
+        "occupancy",
+        "ms", "tflops", "gbps", "roofline", "regime",
+        "skipped"
+    ]
     with open("output.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
         writer.writeheader()
         writer.writerows(analysis)
-

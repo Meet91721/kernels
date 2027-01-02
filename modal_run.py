@@ -7,7 +7,7 @@ app = modal.App("kernels-repo-l4")
 # Built & cached once on Modal (~1 min first time, ~3-5s cold start after)
 image = (
     modal.Image.debian_slim(python_version="3.11")
-    .pip_install("torch", "triton", "pytest", "numpy")
+    .pip_install("torch", "triton", "pytest", "numpy", "nvidia-ml-py")
     .add_local_dir(
         ".",
         remote_path="/root/repo",
